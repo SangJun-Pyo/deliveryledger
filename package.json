@@ -1,0 +1,34 @@
+{
+  "name": "deliveryledger",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.18.3",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "hsp:check": "tsx scripts/hsp-check.ts",
+    "pay:once": "tsx scripts/pay-once.ts",
+    "pay:once:mock": "tsx scripts/pay-once.ts --mock --yes",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check:secrets": "sh .githooks/pre-commit",
+    "hooks:install": "git config core.hooksPath .githooks"
+  },
+  "dependencies": {
+    "@dl/hsp": "workspace:*",
+    "@dl/shared": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "ajv": "^8.20.0",
+    "canonicalize": "^5.1.0",
+    "viem": "^2.58.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

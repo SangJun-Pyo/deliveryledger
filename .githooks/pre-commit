@@ -1,0 +1,8 @@
+#!/bin/sh
+# Blocks commits that carry a private key or a .env file. Prints paths only, never the match.
+bad=0
+keys=$(git grep --cached -lE "PRIVATE_KEY[[:space:]]*[=:][[:space:]]*[\"']?(0x)?[0-9a-fA-F]{64}|PRIVATE_KEY=0x[0-9a-fA-F]" -- . 2>/dev/null)
+if [ -n "$keys" ]; then echo "Private key found in: $keys" >&2; bad=1; fi
+envs=$(git ls-files --cached | grep -E '(^|/)\.env(\..*)?$' | grep -v '\.env\.example$')
+if [ -n "$envs" ]; then echo ".env file is tracked: $envs" >&2; bad=1; fi
+exit $bad

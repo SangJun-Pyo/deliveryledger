@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+!.env.example
+data/
+.next/
+dist/
+*.db
+*.db-*
+*.tsbuildinfo
+contracts/out/
+contracts/cache/

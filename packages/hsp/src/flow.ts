@@ -9,6 +9,11 @@ import {
 const PERMIT2 = '0x000000000022D473030F116dDEE9F6B43aC78BA3';
 
 export interface ApprovalRequest { stage: 'sign' | 'submit'; payTo: string; payer: string; tokenTotalRaw: string }
+/** Hard cap for one order: the price plus 20% for fees, in raw token units. */
+export function rawCap(priceUsd: number, decimals: number | undefined, fallback: bigint): bigint {
+  return decimals === undefined ? fallback : BigInt(Math.ceil(priceUsd * 120)) * 10n ** BigInt(decimals) / 100n;
+}
+
 export interface PayOptions {
   client: HspClient;
   account: LocalAccount;
@@ -116,6 +121,7 @@ export async function payOrder(o: PayOptions): Promise<void> {
     await ask('sign');
     if (expired()) { requote(); continue; }
     const signature = await signExact(o.account, p.eip712);
+    o.log({ kind: 'signed', simulated: o.client.simulated, flowId: o.flowId, cartHash: p.cartHash, signature });
     let mandate: unknown;
     try {
       mandate = (await o.client.finalizePayment({ signature, prepared: p })).paymentMandateJson;

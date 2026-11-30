@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
+import { address } from './schemas.ts';
 
 export function findRoot(start = process.cwd()): string {
   for (let dir = start; ; dir = dirname(dir)) {
@@ -16,6 +17,20 @@ const envSchema = z.object({
   APPROVAL_MODE: z.enum(['manual', 'policy']).default('manual'),
   PAY_ONCE_MAX_RAW: z.string().regex(/^\d+$/).default('1500000'),
   PAYMENT_RPC_URL: z.url().optional(),
+  UPSTREAM_WALLET: address.optional(),
+  UPSTREAM_SHARE: z.coerce.number().gt(0).max(1).default(0.8),
+  SLA_SECONDS: z.coerce.number().int().positive().default(60),
+  GRACE_SEC: z.coerce.number().int().nonnegative().default(30),
+  OUTFLOW_WINDOW_SEC: z.coerce.number().int().positive().default(600),
+  LEDGER_URL: z.url().default('http://localhost:4000'),
+  SELLER_URL: z.url().default('http://localhost:4100'),
+  INGEST_TOKEN: z.string().min(16).optional(),
+  SELLER_ALPHA_FAULT_RATE: z.coerce.number().min(0).max(1).default(0),
+  SELLER_BETA_FAULT_RATE: z.coerce.number().min(0).max(1).default(0.1),
+  SELLER_GAMMA_FAULT_RATE: z.coerce.number().min(0).max(1).default(0.5),
+  FAULT_MODE: z.enum(['none', 'fail', 'timeout']).default('fail'),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  ANTHROPIC_MODEL: z.string().default('claude-opus-5-5'),
 });
 export type Env = z.infer<typeof envSchema>;
 
@@ -52,7 +67,7 @@ export function requireKey(name: KeyName): `0x${string}` {
 export function redactSecrets(text: string, env: Record<string, string | undefined> = process.env): string {
   let out = text;
   for (const [name, value] of Object.entries(env)) {
-    if (!/(PRIVATE_KEY|API_KEY)$/.test(name) || !value || value.trim().length < 16) continue;
+    if (!/(PRIVATE_KEY|API_KEY|INGEST_TOKEN)$/.test(name) || !value || value.trim().length < 16) continue;
     const bare = value.trim().replace(/^0x/i, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     out = out.replace(new RegExp(bare, 'gi'), `[redacted:${name}]`);
   }

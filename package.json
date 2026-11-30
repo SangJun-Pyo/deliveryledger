@@ -9,6 +9,10 @@
   "scripts": {
     "hsp:check": "tsx scripts/hsp-check.ts",
     "pay:once": "tsx scripts/pay-once.ts",
+    "serve": "tsx scripts/serve.ts",
+    "buy": "tsx scripts/buy.ts",
+    "demo:hero": "tsx scripts/run-hero.ts",
+    "demo:hero:mock": "tsx scripts/run-hero.ts --mock",
     "pay:once:mock": "tsx scripts/pay-once.ts --mock --yes",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -16,15 +20,22 @@
     "hooks:install": "git config core.hooksPath .githooks"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@dl/buyer": "workspace:*",
     "@dl/hsp": "workspace:*",
+    "@dl/ledger": "workspace:*",
+    "@dl/seller": "workspace:*",
     "@dl/shared": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "ajv": "^8.20.0",
+    "better-sqlite3": "^13.2.0",
     "canonicalize": "^5.1.0",
+    "fastify": "^5.12.8",
     "viem": "^2.58.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.20.7",
     "tsx": "^4.23.15",
     "typescript": "5.9.3",

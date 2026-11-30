@@ -1,0 +1,6 @@
+{
+  "maxPerOrderUsd": 2,
+  "maxDailyUsd": 20,
+  "allowedSkus": ["fx-quote:USD-KES"],
+  "maxSlaSeconds": 120
+}

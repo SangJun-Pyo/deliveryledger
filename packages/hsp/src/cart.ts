@@ -3,11 +3,11 @@ import { HspSchemaError, type ChainConfig, type Hex, type Protocol } from './typ
 /** Payments are testnet-only (spec §3): Sepolia, HSK testnet, Base Sepolia, Arbitrum Sepolia. */
 export const TESTNET_CHAIN_IDS = new Set([11155111, 133, 84532, 421614]);
 
-export interface UsableChain { network: string; chainId: number; tokenAddress: Hex; coin?: string; paymentProtocol: Protocol }
+export interface UsableChain { network: string; chainId: number; tokenAddress: Hex; coin?: string; decimals?: number; paymentProtocol: Protocol }
 
 /** Refuses to guess: a missing or ambiguous value stops the payment. */
 export function requireUsableChain(c: ChainConfig): UsableChain {
-  const { network, chainId, tokenAddress, paymentProtocol, coin } = c;
+  const { network, chainId, tokenAddress, paymentProtocol, coin, decimals } = c;
   if (network === undefined || chainId === undefined || tokenAddress === undefined || paymentProtocol === undefined) {
     const missing = Object.entries({ network, chainId, tokenAddress, paymentProtocol }).filter(([, v]) => v === undefined).map(([k]) => k);
     const several = c.ambiguous.length ? ` (several values for ${c.ambiguous.join(', ')})` : '';
@@ -16,7 +16,7 @@ export function requireUsableChain(c: ChainConfig): UsableChain {
     );
   }
   if (!TESTNET_CHAIN_IDS.has(chainId)) throw new HspSchemaError(`Chain ${chainId} is not an allowed testnet`);
-  return { network, chainId, tokenAddress, paymentProtocol, coin };
+  return { network, chainId, tokenAddress, paymentProtocol, coin, decimals };
 }
 
 export interface CartInput {

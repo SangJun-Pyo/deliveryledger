@@ -86,6 +86,7 @@ export class Heartbeat {
 }
 
 export class BuyerAgent {
+  /** Heartbeats describe the agent, so orders running side by side share one. */
   readonly heartbeat: Heartbeat;
   private readonly o: BuyerOptions;
 

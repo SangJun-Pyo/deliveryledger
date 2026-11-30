@@ -1,7 +1,8 @@
 // T1 legit resale, T2 non-delivery, T3 observation gap. Starts ledger + seller in-process, buys, prints what was recorded.
 // A rerun with the same --run name resumes: finished orders are skipped and nothing is paid twice.
 //   pnpm demo:hero [-- --run NAME]   real HSP
-//   pnpm demo:hero:mock              offline, SIMULATED
+//   pnpm demo:hero -- --external     use running services (LEDGER_URL, SELLER_URL) instead of starting them
+//   pnpm demo:hero:mock [-- --keep]  offline, SIMULATED; --keep leaves the ledger up for the dashboard
 import { parseArgs } from 'node:util';
 import { redactSecrets } from '@dl/shared';
 import { createBuyer, createContext, preflight, startLedger, startSeller } from './lib/services.ts';
@@ -13,19 +14,29 @@ const HEROES = [
   { name: 'T3', sellerId: 'vendor-beta', demoFault: 'none' as const, reporting: false },
 ];
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const EXPECTED: Record<string, string> = { T1: 'COMPLETED', T2: 'NON_DELIVERY_SUSPECTED', T3: 'INSUFFICIENT_EVIDENCE' };
+const TERMINAL_VERDICTS = [...Object.values(EXPECTED), 'PAYMENT_FAILED'];
 type Row = Record<string, string | number | null>;
 
 async function main() {
-  const { values } = parseArgs({ args: process.argv.slice(2).filter((a) => a !== '--'), options: { mock: { type: 'boolean', default: false }, run: { type: 'string', default: 'hero' } } });
+  const { values } = parseArgs({ args: process.argv.slice(2).filter((a) => a !== '--'), options: { mock: { type: 'boolean', default: false }, run: { type: 'string', default: 'hero' }, external: { type: 'boolean', default: false }, keep: { type: 'boolean', default: false } } });
+  if (values.mock && values.external) throw new Error('--external needs real HSP');
   const c = await createContext({ mock: values.mock });
   const portOf = (u: string) => Number(new URL(u).port || 80);
   let ledger: Awaited<ReturnType<typeof startLedger>> | undefined;
   let seller: Awaited<ReturnType<typeof startSeller>> | undefined;
   let buyer: ReturnType<typeof createBuyer> | undefined;
   try {
-    ledger = await startLedger(c, { port: c.mock ? 0 : portOf(c.env.LEDGER_URL), pollMs: c.mock ? 200 : 15_000 });
-    seller = await startSeller(c, { port: c.mock ? 0 : portOf(c.env.SELLER_URL), ledgerUrl: ledger.url });
-    buyer = createBuyer(c, { sellerUrl: seller.url, ledgerUrl: ledger.url });
+    if (!values.external) {
+      ledger = await startLedger(c, { port: c.mock && !values.keep ? 0 : portOf(c.env.LEDGER_URL), pollMs: c.mock ? 200 : 15_000 });
+      seller = await startSeller(c, { port: c.mock ? 0 : portOf(c.env.SELLER_URL), ledgerUrl: ledger.url });
+    }
+    const ledgerUrl = ledger?.url ?? c.env.LEDGER_URL;
+    buyer = createBuyer(c, { sellerUrl: seller?.url ?? c.env.SELLER_URL, ledgerUrl });
+    const fetchOrder = async (id: string): Promise<Record<string, unknown> | null> => {
+      const res = await fetch(new URL(`/orders/${id}`, ledgerUrl));
+      return res.ok ? ((await res.json()) as Record<string, unknown>) : null;
+    };
     const { agent } = buyer;
     const keys = HEROES.map((h) => `${values.run}-${h.name}`);
     const todo = keys.filter((k) => !['submitting', 'submitted', 'settled', 'signed', 'done'].includes(agent.load(k)?.stage ?? '')).length;
@@ -45,20 +56,23 @@ async function main() {
       // Keep the observation gap open past T3's deadline, so no later heartbeat covers it.
       if (!h.reporting && r.stage === 'done' && before !== 'done') await sleep((c.env.SLA_SECONDS + c.env.GRACE_SEC) * 1000);
     }
-    await seller.idle();
+    await seller?.idle();
     await buyer.ledger.flush();
-    for (let i = 0; i < (c.mock ? 1 : 8); i++) {
-      await ledger.tick();
-      const missing = [...flows.values()].filter((f) => (ledger!.ledger.getOrder(f)?.transfers as unknown[] | undefined)?.length === 0);
-      if (!missing.length || c.mock) break;
-      await sleep(10_000); // the watcher waits for confirmations
+    // Deadlines pass, the watcher waits for confirmations, then cases are frozen and anchored.
+    for (const until = Date.now() + (c.mock ? 10_000 : 300_000); Date.now() < until; await sleep(c.mock ? 200 : 10_000)) {
+      await ledger?.tick();
+      const all = await Promise.all([...flows.values()].map(fetchOrder));
+      const info = (await (await fetch(new URL('/info', ledgerUrl))).json()) as { anchorChainId: number | null };
+      const ready = all.every((d) => d && TERMINAL_VERDICTS.includes(String((d.verdict as Row | null)?.verdict)) &&
+        (d.transfers as Row[]).length > 0 && (info.anchorChainId === null || (d.anchors as Row[]).length > 0));
+      if (ready) break;
     }
 
     const tag = c.mock ? 'SIMULATED ' : '';
     console.log(`\n${tag}ledger`);
     const problems: string[] = [];
     for (const h of HEROES) {
-      const d = ledger.ledger.getOrder(flows.get(h.name)!);
+      const d = await fetchOrder(flows.get(h.name)!);
       if (!d) { problems.push(`${h.name}: not in ledger`); continue; }
       const p = d.payment as Row;
       const t = d.transfers as Row[];
@@ -68,9 +82,14 @@ async function main() {
       console.log(`   payment ${p.status ?? 'unavailable'}  tx ${p.tx_hash ?? 'unavailable'}  attribution ${p.attribution_verified ?? 'unavailable'}`);
       console.log(`   transfers ${t.map((x) => `${x.amount_raw} ${x.tx_hash ?? '(no tx, simulated)'}`).join(', ') || 'none'}`);
       console.log(`   attempts ${a.map((x) => x.http_status ?? x.error).join(', ') || 'none'}  receipt ${r ? `${r.outcome} sig ${r.sig_valid ? 'valid' : 'INVALID'}` : 'none'}`);
+      const v = d.verdict as Row | null;
+      const anchors = d.anchors as Row[];
+      console.log(`   verdict ${v?.verdict ?? 'none'} ${v?.flags_json ?? ''}  anchor ${anchors[0]?.tx_hash ?? (anchors.length ? 'on-chain, tx unavailable' : 'none')}`);
       const need = (ok: boolean, what: string) => { if (!ok) problems.push(`${h.name}: ${what}`); };
       need(p.status === 'payment-safe' || p.status === 'payment-finalized', 'not settled');
       need(t.length > 0, 'no outbound transfer');
+      need(v?.verdict === EXPECTED[h.name], `expected ${EXPECTED[h.name]}`);
+      need(String(v?.flags_json).includes('RAPID_OUTFLOW'), 'no RAPID_OUTFLOW flag');
       if (!c.mock) {
         need(!!p.tx_hash, 'no payment tx hash');
         need(p.attribution_verified === 1, 'attribution not verified');
@@ -80,8 +99,12 @@ async function main() {
       if (h.name === 'T3') need(r === null && (d.order as Row).induced_reporting_off === 1, 'expected a demo-induced missing receipt');
     }
     if (buyer.ledger.pending) problems.push(`${buyer.ledger.pending} buyer records not delivered to the ledger`);
-    console.log(problems.length ? `\nProblems:\n  ${problems.join('\n  ')}` : `\n${c.mock ? 'SIMULATED run OK (does not count for M1 acceptance)' : 'M1 acceptance: PASS'}`);
+    console.log(problems.length ? `\nProblems:\n  ${problems.join('\n  ')}` : `\n${c.mock ? 'SIMULATED run OK (does not count for acceptance)' : 'Real hero run: PASS'}`);
     if (problems.length) process.exitCode = 1;
+    if (values.keep) {
+      console.log(`\nLedger stays up at ${ledgerUrl} (Ctrl+C to stop)`);
+      await new Promise((r) => process.once('SIGINT', r));
+    }
   } finally {
     buyer?.agent.heartbeat.stop();
     await seller?.app.close();

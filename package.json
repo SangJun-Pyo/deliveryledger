@@ -11,6 +11,8 @@
     "pay:once": "tsx scripts/pay-once.ts",
     "serve": "tsx scripts/serve.ts",
     "buy": "tsx scripts/buy.ts",
+    "deploy:registry": "tsx scripts/deploy-registry.ts",
+    "demo:batch": "tsx scripts/run-batch.ts",
     "demo:hero": "tsx scripts/run-hero.ts",
     "demo:hero:mock": "tsx scripts/run-hero.ts --mock",
     "pay:once:mock": "tsx scripts/pay-once.ts --mock --yes",

@@ -20,7 +20,7 @@ async function world(o: { buyer?: Partial<BuyerOptions>; client?: MockHspClient;
   const dir = mkdtempSync(join(tmpdir(), 'dl-'));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   const client = o.client ?? new MockHspClient();
-  const ledger = new Ledger({ db: openDb(':memory:'), client, buyer: buyer.address, sellers: { s1: identity.account.address }, outflowWindowSec: 600 });
+  const ledger = new Ledger({ db: openDb(':memory:'), client, buyer: buyer.address, sellers: { s1: identity.account.address }, outflowWindowSec: 600, graceSec: 30 });
   const ledgerApp = buildLedgerApp(ledger);
   const ledgerUrl = await ledgerApp.listen({ port: 0, host: '127.0.0.1' });
   cleanups.push(() => ledgerApp.close());

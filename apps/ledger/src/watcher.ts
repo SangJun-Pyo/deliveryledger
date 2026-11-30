@@ -1,11 +1,11 @@
-import { parseAbiItem, type Address, type PublicClient } from 'viem';
+import { isAddressEqual, parseAbiItem, parseEventLogs, type Address, type Hex, type PublicClient } from 'viem';
 import type { Ledger } from './ledger.ts';
 
 const TRANSFER = parseAbiItem('event Transfer(address indexed from, address indexed to, uint256 value)');
 
 export interface WatcherOptions {
   ledger: Ledger;
-  client: Pick<PublicClient, 'getBlockNumber' | 'getLogs' | 'getBlock'>;
+  client: Pick<PublicClient, 'getBlockNumber' | 'getLogs' | 'getBlock' | 'getTransactionReceipt'>;
   chainId: number;
   token: Address;
   sellers: Address[];
@@ -48,6 +48,12 @@ export class ChainWatcher {
         }
         ledger.setMeta(key, String(to));
         from = to + 1n;
+      }
+      for (const o of ledger.needReceived()) {
+        if (!/^0x[0-9a-fA-F]{64}$/.test(o.tx)) continue;
+        const receipt = await client.getTransactionReceipt({ hash: o.tx as Hex });
+        const credits = parseEventLogs({ abi: [TRANSFER], logs: receipt.logs }).filter((l) => isAddressEqual(l.address, token) && isAddressEqual(l.args.to, o.payTo as Address));
+        if (receipt.status === 'success' && credits.length) ledger.setReceived(o.id, credits.reduce((sum, l) => sum + l.args.value, 0n));
       }
     } finally {
       this.running = false;

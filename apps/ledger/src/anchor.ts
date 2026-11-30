@@ -69,7 +69,7 @@ export class Anchorer {
     this.running = true;
     try {
       for (const row of this.o.ledger.verdictRows()) {
-        if (!isTerminal(row.verdict) || row.anchored) continue;
+        if (!isTerminal(row.verdict) || (this.o.chain && row.anchoredOn.includes(this.o.chain.chainId))) continue;
         const now = this.o.now?.() ?? Date.now();
         if (row.verdict !== 'PAYMENT_FAILED' && (row.deadline === null || now <= row.deadline + (this.o.settleDelayMs ?? 30_000))) continue;
         try {

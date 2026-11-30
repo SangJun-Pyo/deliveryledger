@@ -4,7 +4,7 @@ import Database from 'better-sqlite3';
 
 export type Db = Database.Database;
 
-/** Spec §6, plus: simulated on transfers, full signed receipt body, poll bookkeeping in meta. */
+/** Spec §6, plus: simulated on transfers, full signed receipt body, received_raw (what the seller got on-chain), poll bookkeeping in meta. */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY, seller_id TEXT NOT NULL, flow_id TEXT NOT NULL UNIQUE, payment_request_id TEXT NOT NULL,
@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 CREATE TABLE IF NOT EXISTS payments (
   order_id TEXT PRIMARY KEY REFERENCES orders(id), status TEXT, status_reason TEXT, tx_hash TEXT, network TEXT, payer TEXT,
-  pay_to TEXT, token_total_raw TEXT, attribution_verified INTEGER, settled_at TEXT, last_polled_at TEXT, raw_json TEXT
+  pay_to TEXT, token_total_raw TEXT, attribution_verified INTEGER, settled_at TEXT, last_polled_at TEXT, raw_json TEXT, received_raw TEXT
 );
 CREATE TABLE IF NOT EXISTS transfers (
   id TEXT PRIMARY KEY, order_id TEXT REFERENCES orders(id), seller_id TEXT NOT NULL, from_addr TEXT NOT NULL, to_addr TEXT NOT NULL,
@@ -34,8 +34,9 @@ CREATE TABLE IF NOT EXISTS verdicts (
   rule_version INTEGER NOT NULL, decided_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS anchors (
-  case_id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id), evidence_hash TEXT NOT NULL, chain_id INTEGER NOT NULL,
-  tx_hash TEXT NOT NULL, uri TEXT NOT NULL, anchored_at TEXT NOT NULL
+  case_id TEXT NOT NULL, order_id TEXT NOT NULL REFERENCES orders(id), evidence_hash TEXT NOT NULL, chain_id INTEGER NOT NULL,
+  tx_hash TEXT, uri TEXT NOT NULL, anchored_at TEXT NOT NULL,
+  PRIMARY KEY (case_id, chain_id)
 );
 CREATE TABLE IF NOT EXISTS events (
   id TEXT PRIMARY KEY, order_id TEXT, source TEXT NOT NULL, type TEXT NOT NULL, payload_json TEXT NOT NULL, at TEXT NOT NULL

@@ -29,6 +29,12 @@ const envSchema = z.object({
   SELLER_BETA_FAULT_RATE: z.coerce.number().min(0).max(1).default(0.1),
   SELLER_GAMMA_FAULT_RATE: z.coerce.number().min(0).max(1).default(0.5),
   FAULT_MODE: z.enum(['none', 'fail', 'timeout']).default('fail'),
+  ANCHOR_CHAIN: z.enum(['hsk-testnet', 'hsk-mainnet']).default('hsk-testnet'),
+  HSK_TESTNET_RPC: z.url().default('https://testnet.hsk.xyz'),
+  HSK_MAINNET_RPC: z.url().optional(),
+  HSK_TESTNET_EXPLORER: z.url().optional(),
+  EVIDENCE_REGISTRY_ADDRESS: address.optional(),
+  PUBLIC_URL: z.url().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default('claude-opus-5-5'),
 });

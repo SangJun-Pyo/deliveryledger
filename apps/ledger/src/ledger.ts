@@ -7,6 +7,7 @@ import {
 } from '@dl/shared';
 import { HspBlockedError, SETTLED, TERMINAL, findAll, type HspClient, type PaymentStatus } from '@dl/hsp';
 import type { Db } from './db.ts';
+import { HEARTBEAT_GAP_SEC, OUTFLOW_EARLY_MS, RULE_VERSION, deadlineOf, decide, sellerStats, type SellerStats, type Verdict } from './rules.ts';
 
 export interface LedgerConfig {
   db: Db;
@@ -14,6 +15,9 @@ export interface LedgerConfig {
   buyer: Address;
   sellers: Record<string, Address>;
   outflowWindowSec: number;
+  graceSec: number;
+  /** Answers for SIMULATED orders living next to real ones; without it they are never polled. */
+  simClient?: HspClient;
   now?: () => number;
   onError?: (message: string) => void;
 }
@@ -34,11 +38,9 @@ const orderCreated = z.object({
   paymentRequestId: z.string().min(1), terms: termsSchema, termsHash: hash32, inducedFault: z.enum(['fail', 'timeout']).nullable(),
 });
 const upstream = z.object({
+  receivedRaw: z.string().regex(/^\d+$/),
   txHash: z.string().nullable(), amountRaw: z.string().regex(/^\d+$/), to: z.string(), token: z.string(), from: z.string(), simulated: z.boolean(),
 });
-
-/** Settlement is seen up to one poll late, so a transfer may be slightly "older" than settled_at. */
-const LINK_TOLERANCE_MS = 60_000;
 
 export class Ledger {
   readonly db: Db;
@@ -97,12 +99,14 @@ export class Ledger {
         if (!t.success) throw new IngestError(400, 'bad UPSTREAM_TRANSFER_SENT data');
         if (t.data.simulated && row.simulated) {
           this.addTransfer({ id: `sim:${e.flowId}`, from: t.data.from, to: t.data.to, token: t.data.token, amountRaw: t.data.amountRaw, txHash: null, blockTime: e.at, simulated: true }, e.flowId);
+          this.db.prepare('UPDATE payments SET received_raw = ? WHERE order_id = ?').run(t.data.receivedRaw, e.flowId);
         } else if (t.data.txHash) {
           // A seller's claim only links a transfer the watcher saw on-chain; it never creates one.
           this.db.prepare('UPDATE transfers SET order_id = ? WHERE tx_hash = ? AND seller_id = ?').run(e.flowId, t.data.txHash.toLowerCase(), e.sellerId);
         }
       }
     })();
+    this.reconcile(e.flowId);
   }
 
   ingestBuyer(e: BuyerEvent): void {
@@ -122,6 +126,7 @@ export class Ledger {
         this.addAttempt(e.flowId, a.data);
       }
     })();
+    this.reconcile(e.flowId);
   }
 
   private addAttempt(orderId: string, a: z.infer<typeof deliveryAttemptSchema>) {
@@ -148,6 +153,7 @@ export class Ledger {
       );
       if (sigValid) for (const a of r.attempts) this.addAttempt(r.flowId, a);
     })();
+    this.reconcile(r.flowId);
     return { sigValid, termsMatch };
   }
 
@@ -162,11 +168,12 @@ export class Ledger {
     this.polling = true;
     try {
       const since = new Date(Date.parse(this.now()) - 86_400_000).toISOString();
-      const rows = this.db.prepare('SELECT o.id, p.status FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.created_at > ?').all(since) as { id: string; status: string | null }[];
+      const rows = this.db.prepare('SELECT o.id, o.simulated, p.status FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.created_at > ?').all(since) as { id: string; simulated: number; status: string | null }[];
       for (const row of rows) {
-        if (row.status && TERMINAL.has(row.status)) continue;
+        const client = this.clientFor(row.simulated === 1);
+        if (!client || (row.status && TERMINAL.has(row.status))) continue;
         try {
-          this.applyStatus(row.id, await this.c.client.queryPayment({ flowId: row.id }));
+          this.applyStatus(row.id, await client.queryPayment({ flowId: row.id }));
         } catch (e) {
           if (e instanceof HspBlockedError) {
             this.blocked = true;
@@ -182,10 +189,11 @@ export class Ledger {
   }
 
   async pollOne(flowId: string): Promise<void> {
-    const row = this.db.prepare('SELECT status FROM payments WHERE order_id = ?').get(flowId) as { status: string | null } | undefined;
-    if (!row || this.blocked || (row.status && TERMINAL.has(row.status))) return;
+    const row = this.db.prepare('SELECT p.status, o.simulated FROM payments p JOIN orders o ON o.id = p.order_id WHERE o.id = ?').get(flowId) as { status: string | null; simulated: number } | undefined;
+    const client = row && this.clientFor(row.simulated === 1);
+    if (!client || this.blocked || (row.status && TERMINAL.has(row.status))) return;
     try {
-      this.applyStatus(flowId, await this.c.client.queryPayment({ flowId }));
+      this.applyStatus(flowId, await client.queryPayment({ flowId }));
     } catch (e) {
       this.error(`HSP query failed for ${flowId}: ${e instanceof Error ? e.message : e}`);
     }
@@ -205,6 +213,7 @@ export class Ledger {
         this.note(flowId, 'PAYMENT_STATUS', { from: old.status, to: s.status, reason: s.statusReason, txHash: s.txHash, attributionVerified: s.attributionVerified });
       }
     })();
+    this.reconcile(flowId);
   }
 
   /** Stores an observed outbound transfer and links it: seller-declared tx first, else the latest settled order in the window. */
@@ -222,7 +231,7 @@ export class Ledger {
     }
     if (!orderId) {
       const time = Date.parse(t.blockTime);
-      const latest = new Date(time + LINK_TOLERANCE_MS).toISOString();
+      const latest = new Date(time + OUTFLOW_EARLY_MS).toISOString();
       const earliest = new Date(time - this.c.outflowWindowSec * 1000).toISOString();
       const row = this.db.prepare(
         `SELECT o.id FROM orders o JOIN payments p ON p.order_id = o.id
@@ -232,6 +241,85 @@ export class Ledger {
     }
     this.db.prepare('INSERT OR IGNORE INTO transfers VALUES (?,?,?,?,?,?,?,?,?,?)')
       .run(t.id, orderId, seller[0], t.from, t.to, t.token, t.amountRaw, tx, t.blockTime, Number(t.simulated));
+    if (orderId && !this.db.inTransaction) this.reconcile(orderId);
+  }
+
+  private clientFor(simulated: boolean): HspClient | null {
+    return !simulated || this.c.client.simulated ? this.c.client : (this.c.simClient ?? null);
+  }
+
+  /** Applies the rules to one order, or to all of them (deadlines pass without any event). */
+  reconcile(flowId?: string): void {
+    const ids = flowId ? [flowId] : (this.db.prepare('SELECT id FROM orders').all() as { id: string }[]).map((r) => r.id);
+    for (const id of ids) this.db.transaction(() => this.reconcileOne(id))();
+  }
+
+  private reconcileOne(id: string): void {
+    const o = this.db.prepare('SELECT o.sla_seconds, p.* FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.id = ?').get(id) as
+      { sla_seconds: number; status: string | null; settled_at: string | null; received_raw: string | null; token_total_raw: string | null } | undefined;
+    if (!o) return;
+    const settledAt = o.settled_at ? Date.parse(o.settled_at) : null;
+    const { graceSec, outflowWindowSec } = this.c;
+    const deadline = deadlineOf({ settledAt, slaSeconds: o.sla_seconds, graceSec });
+    const beats = settledAt === null || deadline === null ? [] : (this.db.prepare("SELECT ts FROM heartbeats WHERE agent = 'buyer' AND ts BETWEEN ? AND ?")
+      .all(new Date(settledAt).toISOString(), new Date(deadline).toISOString()) as { ts: string }[]).map((h) => Date.parse(h.ts));
+    const r = this.db.prepare('SELECT outcome, sig_valid, terms_match, signed_at FROM receipts WHERE order_id = ?').get(id) as
+      { outcome: 'DELIVERED' | 'NOT_DELIVERED' | 'INVALID_DELIVERY'; sig_valid: number; terms_match: number; signed_at: string } | undefined;
+    const failed = this.db.prepare('SELECT count(*) AS n FROM delivery_attempts WHERE order_id = ? AND (error IS NOT NULL OR http_status IS NULL OR http_status <> 200)').get(id) as { n: number };
+    const transfers = this.db.prepare('SELECT amount_raw, block_time FROM transfers WHERE order_id = ?').all(id) as { amount_raw: string; block_time: string }[];
+    const received = o.received_raw ?? o.token_total_raw;
+    const d = decide({
+      now: Date.parse(this.now()), status: o.status, settledAt, slaSeconds: o.sla_seconds, graceSec, outflowWindowSec,
+      receivedRaw: received === null ? null : BigInt(received),
+      transfers: transfers.map((t) => ({ amountRaw: BigInt(t.amount_raw), at: Date.parse(t.block_time) })),
+      receipt: r ? { outcome: r.outcome, sigValid: r.sig_valid === 1, termsMatch: r.terms_match === 1, signedAt: Date.parse(r.signed_at) } : null,
+      failedAttempts: failed.n, heartbeats: beats,
+    });
+    const flags = JSON.stringify(d.flags);
+    const old = this.db.prepare('SELECT verdict, flags_json, rule_fired, rule_version FROM verdicts WHERE order_id = ?').get(id) as
+      { verdict: string; flags_json: string; rule_fired: string; rule_version: number } | undefined;
+    if (old && old.verdict === d.verdict && old.flags_json === flags && old.rule_fired === d.rule && old.rule_version === RULE_VERSION) return;
+    this.db.prepare('INSERT OR REPLACE INTO verdicts VALUES (?,?,?,?,?,?)').run(id, d.verdict, flags, d.rule, RULE_VERSION, this.now());
+    this.note(id, 'VERDICT', { from: old?.verdict ?? null, to: d.verdict, flags: d.flags, rule: d.rule, ruleVersion: RULE_VERSION });
+  }
+
+  verdictRows(): { id: string; sellerId: string; verdict: Verdict; flags: string[]; simulated: boolean; anchoredOn: number[]; deadline: number | null }[] {
+    const rows = this.db.prepare(
+      `SELECT o.id, o.seller_id, o.simulated, o.sla_seconds, p.settled_at, v.verdict, v.flags_json,
+         (SELECT group_concat(a.chain_id) FROM anchors a WHERE a.order_id = o.id) AS chains
+       FROM orders o JOIN payments p ON p.order_id = o.id JOIN verdicts v ON v.order_id = o.id ORDER BY o.created_at`,
+    ).all() as { id: string; seller_id: string; simulated: number; sla_seconds: number; settled_at: string | null; verdict: Verdict; flags_json: string; chains: string | null }[];
+    return rows.map((r) => ({
+      id: r.id, sellerId: r.seller_id, verdict: r.verdict, flags: JSON.parse(r.flags_json), simulated: r.simulated === 1, anchoredOn: r.chains?.split(',').map(Number) ?? [],
+      deadline: deadlineOf({ settledAt: r.settled_at ? Date.parse(r.settled_at) : null, slaSeconds: r.sla_seconds, graceSec: this.c.graceSec }),
+    }));
+  }
+
+  sellers(): (SellerStats & { address: string })[] {
+    const rows = this.verdictRows();
+    return Object.entries(this.c.sellers).map(([id, address]) => ({ ...sellerStats(id, rows.filter((r) => r.sellerId === id)), address }));
+  }
+
+  addAnchor(a: { caseId: string; orderId: string; evidenceHash: string; chainId: number; txHash: string | null; uri: string }): void {
+    this.db.prepare('INSERT OR IGNORE INTO anchors VALUES (?,?,?,?,?,?,?)').run(a.caseId, a.orderId, a.evidenceHash, a.chainId, a.txHash, a.uri, this.now());
+    this.note(a.orderId, 'ANCHORED', a);
+  }
+
+  /** Real settled orders whose on-chain credit to the seller has not been read yet. */
+  needReceived(): { id: string; tx: string; payTo: string }[] {
+    return this.db.prepare(`SELECT o.id, p.tx_hash AS tx, p.pay_to AS payTo FROM orders o JOIN payments p ON p.order_id = o.id
+      WHERE o.simulated = 0 AND p.settled_at IS NOT NULL AND p.tx_hash IS NOT NULL AND p.received_raw IS NULL`).all() as { id: string; tx: string; payTo: string }[];
+  }
+  setReceived(id: string, raw: bigint): void {
+    this.db.prepare('UPDATE payments SET received_raw = ? WHERE order_id = ?').run(String(raw), id);
+    this.reconcile(id);
+  }
+
+  deleteMeta(key: string): void {
+    this.db.prepare('DELETE FROM meta WHERE key = ?').run(key);
+  }
+  ruleInfo() {
+    return { ruleVersion: RULE_VERSION, graceSec: this.c.graceSec, outflowWindowSec: this.c.outflowWindowSec, heartbeatGapSec: HEARTBEAT_GAP_SEC };
   }
 
   getMeta(key: string): string | null {
@@ -244,9 +332,10 @@ export class Ledger {
   listOrders(): unknown[] {
     return this.db.prepare(
       `SELECT o.id, o.seller_id, o.price_usd, o.created_at, o.simulated, o.induced_fault, o.induced_reporting_off, p.status, p.tx_hash, p.settled_at,
-         p.attribution_verified, r.outcome, r.sig_valid, (SELECT count(*) FROM transfers t WHERE t.order_id = o.id) AS transfers,
+         p.attribution_verified, r.outcome, r.sig_valid, v.verdict, v.flags_json, v.rule_fired, v.decided_at, (SELECT count(*) FROM anchors a WHERE a.order_id = o.id) AS anchors, (SELECT count(*) FROM transfers t WHERE t.order_id = o.id) AS transfers,
          (SELECT count(*) FROM delivery_attempts a WHERE a.order_id = o.id) AS attempts
-       FROM orders o JOIN payments p ON p.order_id = o.id LEFT JOIN receipts r ON r.order_id = o.id ORDER BY o.created_at`,
+       FROM orders o JOIN payments p ON p.order_id = o.id LEFT JOIN receipts r ON r.order_id = o.id
+         LEFT JOIN verdicts v ON v.order_id = o.id ORDER BY o.created_at DESC`,
     ).all();
   }
 

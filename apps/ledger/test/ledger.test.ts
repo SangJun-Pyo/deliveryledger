@@ -21,7 +21,7 @@ beforeEach(() => {
   client = new MockHspClient();
   ledger = new Ledger({
     db: openDb(':memory:'), client, buyer: buyer.address, sellers: { s1: seller.address, s2: other.address },
-    outflowWindowSec: 600, now: () => clock, onError: (m) => errors.push(m),
+    outflowWindowSec: 600, graceSec: 30, now: () => clock, onError: (m) => errors.push(m),
   });
 });
 
@@ -158,7 +158,7 @@ describe('transfers', () => {
   it.each(['claim first', 'transfer first'])('prefers the declared tx (%s)', (order) => {
     realOrder('f1', 0);
     realOrder('f2', 10);
-    const claim = () => ledger.ingestSeller(ev('UPSTREAM_TRANSFER_SENT', { txHash: hash, amountRaw: '800000', to: '0x', token: '0xt', from: seller.address, simulated: false }));
+    const claim = () => ledger.ingestSeller(ev('UPSTREAM_TRANSFER_SENT', { txHash: hash, amountRaw: '800000', receivedRaw: '1000000', to: '0x', token: '0xt', from: seller.address, simulated: false }));
     if (order === 'claim first') { claim(); ledger.addTransfer(real()); } else { ledger.addTransfer(real()); claim(); }
     expect(rows('f1')).toHaveLength(1);
     expect(rows('f2')).toHaveLength(0);
@@ -166,7 +166,7 @@ describe('transfers', () => {
   it('never creates a real transfer from a claim, nor a simulated one on a real order', () => {
     realOrder('f1', 0);
     for (const simulated of [true, false]) {
-      ledger.ingestSeller(ev('UPSTREAM_TRANSFER_SENT', { txHash: simulated ? null : hash, amountRaw: '1', to: '0x', token: '0xt', from: seller.address, simulated }));
+      ledger.ingestSeller(ev('UPSTREAM_TRANSFER_SENT', { txHash: simulated ? null : hash, amountRaw: '1', receivedRaw: '1', to: '0x', token: '0xt', from: seller.address, simulated }));
     }
     expect(rows()).toHaveLength(0);
   });

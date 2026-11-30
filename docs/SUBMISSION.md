@@ -33,8 +33,6 @@ An AI agent pays another agent through HSP. The payment settles. Did the service
 
 - [ ] T1, T2, T3 paid on real HSP, `attribution_verified = yes`, anchors present
 - [ ] `pnpm report` run, README results committed
-- [ ] `docs/SPEC.md` contains organizer contact details: remove them or leave the file out before making the repo public
-- [ ] Commit author email is acceptable to publish
 - [ ] `pnpm check:secrets` passes; `.env` and `data/` not in the repo
 - [ ] Dashboard opens from a phone on mobile data
 - [ ] Video plays while logged out

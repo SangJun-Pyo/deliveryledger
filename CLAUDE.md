@@ -41,7 +41,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - Blocked endpoint (IP not allowlisted): fail fast, no retry loop. Do not contact HSP until the human confirms the allowlist.
 - Anything not from real HSP carries `simulated: true` and shows `SIMULATED`. Induced faults and gaps are logged `induced=true` and shown as "demo-induced".
 - LLM never decides verdicts. UI wording is "review", never "fraud" or "laundering".
-- Milestone by milestone (spec §10); commit after each passing step.
+- Milestone by milestone (spec §10); work on `main`; commit after each passing step. Push only when asked.
 
 ## Design decisions beyond the spec
 - `POST /ingest/buyer-event` carries approvals, signature, attempts and the REPORTING_OFF marker; with reporting off only that marker is sent.
@@ -59,7 +59,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 ## Current milestone: M3 (live steps of M0-M2 still open)
 - [x] README, `docs/DEMO_SCRIPT.md`, `docs/SUBMISSION.md`, `pnpm report`; README steps verified in a fresh clone (mock only)
 - [ ] `pnpm report` after the real hero run, video, DoraHacks submission
-- [ ] Before making the repo public: organizer contacts in `docs/SPEC.md`, commit author email
+- [x] Organizer contacts removed from history (original SPEC in ignored `data/SPEC.original.md`); commits use the GitHub noreply address
 
 ### M2
 - [x] Rules with tests, dashboard, contract tests, batch, compose file (image build untested: no Docker daemon)

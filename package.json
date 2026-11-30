@@ -15,6 +15,8 @@
     "demo:hero:mock": "tsx scripts/run-hero.ts --mock",
     "pay:once:mock": "tsx scripts/pay-once.ts --mock --yes",
     "test": "vitest run",
+    "test:contracts": "node scripts/forge.mjs test --root contracts",
+    "build:contracts": "node scripts/forge.mjs build --root contracts",
     "typecheck": "tsc --noEmit",
     "check:secrets": "sh .githooks/pre-commit",
     "hooks:install": "git config core.hooksPath .githooks"
@@ -35,6 +37,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@foundry-rs/forge": "1.7.1",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.20.7",
     "tsx": "^4.23.15",

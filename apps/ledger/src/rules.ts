@@ -1,0 +1,103 @@
+/** Deterministic reconciliation rules (spec §7). Pure: no clock, no database, no LLM. */
+export const RULE_VERSION = 1;
+export const OUTFLOW_SHARE_BPS = 7000n;
+export const HEARTBEAT_GAP_SEC = 30;
+/** Settlement is observed up to one poll late, so a linked transfer may look slightly older than settled_at. */
+export const OUTFLOW_EARLY_MS = 60_000;
+
+export type Verdict =
+  | 'PAYMENT_FAILED' | 'PENDING_PAYMENT' | 'COMPLETED' | 'AWAITING_DELIVERY' | 'NON_DELIVERY_SUSPECTED' | 'INSUFFICIENT_EVIDENCE';
+
+export const VERDICT_CODE: Partial<Record<Verdict, number>> = {
+  PAYMENT_FAILED: 1, COMPLETED: 2, NON_DELIVERY_SUSPECTED: 3, INSUFFICIENT_EVIDENCE: 4,
+};
+export const isTerminal = (v: Verdict) => VERDICT_CODE[v] !== undefined;
+
+export interface RuleInput {
+  now: number;
+  status: string | null;
+  settledAt: number | null;
+  slaSeconds: number;
+  graceSec: number;
+  outflowWindowSec: number;
+  receivedRaw: bigint | null;
+  transfers: { amountRaw: bigint; at: number }[];
+  receipt: { outcome: 'DELIVERED' | 'NOT_DELIVERED' | 'INVALID_DELIVERY'; sigValid: boolean; termsMatch: boolean; signedAt: number } | null;
+  failedAttempts: number;
+  heartbeats: number[];
+}
+
+export interface Decision { verdict: Verdict; flags: string[]; rule: string; deadline: number | null }
+
+export function deadlineOf(i: Pick<RuleInput, 'settledAt' | 'slaSeconds' | 'graceSec'>): number | null {
+  return i.settledAt === null ? null : i.settledAt + (i.slaSeconds + i.graceSec) * 1000;
+}
+
+/** True when no stretch of [from, to] longer than the gap limit is without a heartbeat. */
+export function observed(heartbeats: number[], from: number, to: number): boolean {
+  const points = [from, ...heartbeats.filter((t) => t >= from && t <= to).sort((a, b) => a - b), to];
+  return points.every((t, n) => n === 0 || t - points[n - 1]! <= HEARTBEAT_GAP_SEC * 1000);
+}
+
+export function rapidOutflow(i: Pick<RuleInput, 'settledAt' | 'receivedRaw' | 'transfers' | 'outflowWindowSec'>): boolean {
+  const { settledAt, receivedRaw } = i;
+  if (settledAt === null || receivedRaw === null || receivedRaw <= 0n) return false;
+  const out = i.transfers
+    .filter((t) => t.at >= settledAt - OUTFLOW_EARLY_MS && t.at <= settledAt + i.outflowWindowSec * 1000)
+    .reduce((sum, t) => sum + t.amountRaw, 0n);
+  return out * 10_000n >= receivedRaw * OUTFLOW_SHARE_BPS;
+}
+
+export function decide(i: RuleInput): Decision {
+  const deadline = deadlineOf(i);
+  // Context only: the flag is never read below.
+  const flags = rapidOutflow(i) ? ['RAPID_OUTFLOW'] : [];
+  const out = (verdict: Verdict, rule: string): Decision => ({ verdict, flags, rule, deadline });
+
+  if (i.status === 'payment-failed') return out('PAYMENT_FAILED', '1: HSP status is payment-failed');
+  if (i.settledAt === null || deadline === null) return out('PENDING_PAYMENT', '2: payment not settled');
+
+  // A receipt the buyer did not sign counts as no receipt, so a forged one cannot move the verdict.
+  const r = i.receipt?.sigValid ? i.receipt : null;
+  if (r?.outcome === 'DELIVERED' && r.termsMatch && r.signedAt <= deadline) return out('COMPLETED', '3: valid DELIVERED receipt signed before the deadline');
+  if (i.now <= deadline) return out('AWAITING_DELIVERY', '4: deadline not reached');
+  if (r && r.outcome !== 'DELIVERED') return out('NON_DELIVERY_SUSPECTED', `5a: buyer-signed ${r.outcome} receipt`);
+  if (!r && i.failedAttempts >= 1 && observed(i.heartbeats, i.settledAt, deadline)) {
+    return out('NON_DELIVERY_SUSPECTED', '5b: no receipt, buyer observed throughout, failed attempts logged');
+  }
+  return out('INSUFFICIENT_EVIDENCE', r ? '6: receipt does not prove delivery within terms' : '6: no valid receipt and an observation gap');
+}
+
+export interface SellerStats {
+  sellerId: string;
+  orders: number;
+  simulated: number;
+  completed: number;
+  nonDelivery: number;
+  insufficient: number;
+  paymentFailed: number;
+  open: number;
+  /** nonDelivery / (completed + nonDelivery + insufficient); null when nothing is decided yet. */
+  nonDeliveryRate: number | null;
+  nonDeliveryWithOutflow: number;
+  escalation: 'REFER_TO_REVIEW' | null;
+  note: string | null;
+}
+
+export function sellerStats(sellerId: string, rows: { verdict: Verdict; flags: string[]; simulated: boolean }[]): SellerStats {
+  const count = (v: Verdict) => rows.filter((r) => r.verdict === v).length;
+  const completed = count('COMPLETED');
+  const nonDelivery = count('NON_DELIVERY_SUSPECTED');
+  const insufficient = count('INSUFFICIENT_EVIDENCE');
+  const decided = completed + nonDelivery + insufficient;
+  const rate = decided ? nonDelivery / decided : null;
+  const withOutflow = rows.filter((r) => r.verdict === 'NON_DELIVERY_SUSPECTED' && r.flags.includes('RAPID_OUTFLOW')).length;
+  const escalate = nonDelivery >= 3 && rate !== null && rate >= 0.3;
+  return {
+    sellerId, orders: rows.length, simulated: rows.filter((r) => r.simulated).length, completed, nonDelivery, insufficient,
+    paymentFailed: count('PAYMENT_FAILED'), open: count('PENDING_PAYMENT') + count('AWAITING_DELIVERY'),
+    nonDeliveryRate: rate, nonDeliveryWithOutflow: withOutflow,
+    escalation: escalate ? 'REFER_TO_REVIEW' : null,
+    note: escalate && withOutflow >= 2 ? 'repeated non-delivery with rapid outflow — consider AML review' : null,
+  };
+}

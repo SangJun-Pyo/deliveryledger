@@ -30,6 +30,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `pnpm demo:batch --real N --sim N` (per seller; stop `serve` first)
 - `pnpm test:contracts`, `pnpm build:contracts`, `pnpm deploy:registry [--mainnet]`
 - `docker compose up -d --build`, then `docker compose run --rm hero`
+- `pnpm report`: fills the README results block from real records only; never edit that block by hand
 - `pnpm serve [ledger|seller]`, `pnpm buy -- --key K "request"`: real HSP only
 
 ## Guardrails
@@ -55,7 +56,12 @@ Prefix with `corepack` if pnpm is not on PATH.
 - Received amount comes from the settlement tx logs (`payments.received_raw`). Anchors are keyed by case and chain, so hero cases can be re-anchored on mainnet.
 - non_delivery_rate = non-delivery / (completed + non-delivery + insufficient).
 
-## Current milestone: M2 (live steps of M0/M1 still open)
+## Current milestone: M3 (live steps of M0-M2 still open)
+- [x] README, `docs/DEMO_SCRIPT.md`, `docs/SUBMISSION.md`, `pnpm report`; README steps verified in a fresh clone (mock only)
+- [ ] `pnpm report` after the real hero run, video, DoraHacks submission
+- [ ] Before making the repo public: organizer contacts in `docs/SPEC.md`, commit author email
+
+### M2
 - [x] Rules with tests, dashboard, contract tests, batch, compose file (image build untested: no Docker daemon)
 - [ ] Deploy EvidenceRegistry to HSK testnet (needs OPERATOR_PRIVATE_KEY with gas), set EVIDENCE_REGISTRY_ADDRESS
 - [ ] Deploy to Lightsail, rerun hero from its IP

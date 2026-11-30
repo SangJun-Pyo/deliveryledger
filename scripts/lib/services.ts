@@ -75,7 +75,7 @@ export async function preflight(c: Context, orders: number): Promise<void> {
 }
 
 const HSK = { 'hsk-testnet': 133, 'hsk-mainnet': 177 } as const;
-const EXPLORERS: Record<number, string> = { 11155111: 'https://sepolia.etherscan.io', 84532: 'https://sepolia.basescan.org', 421614: 'https://sepolia.arbiscan.io', 177: 'https://hsk.blockscout.com' };
+export const EXPLORERS: Record<number, string> = { 11155111: 'https://sepolia.etherscan.io', 84532: 'https://sepolia.basescan.org', 421614: 'https://sepolia.arbiscan.io', 177: 'https://hsk.blockscout.com' };
 
 export function anchorRpc(env: Env): { chainId: number; rpcUrl: string } {
   const rpcUrl = env.ANCHOR_CHAIN === 'hsk-mainnet' ? env.HSK_MAINNET_RPC : env.HSK_TESTNET_RPC;

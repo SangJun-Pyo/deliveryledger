@@ -4,10 +4,14 @@
 Deadline: 2026-12-03 13:00 KST (internal 12:00). Team / merchant_name: exactly `FinVibe`.
 
 ## Stack
-Node 22.12+, pnpm 10 workspaces (via corepack), TypeScript strict run by tsx (no build; import with `.ts` extension), viem, zod, vitest, `@modelcontextprotocol/sdk`. Later: Fastify, better-sqlite3, Next.js, Foundry.
+Node 22.12+, pnpm 10 workspaces (via corepack), TypeScript strict run by tsx (no build; import with `.ts` extension), viem, zod, vitest, Fastify, better-sqlite3, `@modelcontextprotocol/sdk`, `@anthropic-ai/sdk`. Later: Next.js, Foundry.
 
 - `packages/shared`: canonical JSON, hashing, EIP-191 signatures, zod schemas, env
 - `packages/hsp`: `McpHspClient` (real), `MockHspClient` (simulated), cart builder, `payOrder`, `pollPayment`
+- `apps/seller`: terms, delivery, fault injection, upstream forward (once per order)
+- `apps/buyer`: request parsing, policy, resumable purchase (`data/buyer-orders/<key>.json`), validation, signed receipt, heartbeat
+- `apps/ledger`: SQLite, ingest, HSP poller, chain watcher, read API
+- `scripts/lib/services.ts`: wiring shared by the scripts
 
 ## Commands
 Prefix with `corepack` if pnpm is not on PATH.
@@ -17,6 +21,9 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `pnpm hsp:check`: real HSP, read-only; saves `data/hsp-tools.json` and `data/chain-config.json`
 - `pnpm pay:once`: one real 1 USD payment, manual approval
 - `pnpm pay:once:mock`: offline, SIMULATED
+- `pnpm demo:hero`: T1/T2/T3 on real HSP; rerun resumes, `-- --run NAME` starts a new set
+- `pnpm demo:hero:mock`: offline, SIMULATED, in `data/mock/<time>`
+- `pnpm serve [ledger|seller]`, `pnpm buy -- --key K "request"`: real HSP only
 
 ## Guardrails
 - Never fabricate hashes, signatures, statuses, attribution or receipts. Missing value = "unavailable".
@@ -28,7 +35,19 @@ Prefix with `corepack` if pnpm is not on PATH.
 - LLM never decides verdicts. UI wording is "review", never "fraud" or "laundering".
 - Milestone by milestone (spec §10); commit after each passing step.
 
-## Current milestone: M0
+## Design decisions beyond the spec
+- `POST /ingest/buyer-event` carries approvals, signature, attempts and the REPORTING_OFF marker; with reporting off only that marker is sent.
+- `X-Demo-Fault` goes on `/quotes/terms`, so the induced fault is recorded with the order.
+- Payment state comes only from the ledger's own HSP query; seller/buyer claims just trigger one. Real transfers come only from chain logs; a seller claim only links them.
+- Heartbeats are stored at arrival time. First valid receipt wins.
+- `transfers.simulated`, `receipts.terms_match`, `receipts.body_json` and table `meta` are added to the §6 model.
+- `INGEST_TOKEN` protects ingest and is mandatory when the ledger binds beyond 127.0.0.1.
+
+## Current milestone: M1 (M0 live steps still open)
+- [x] Seller, buyer, ledger, `demo:hero`; verified with the mock only
+- [ ] `pnpm demo:hero` on real HSP: payment tx hashes, transfers, attempts, receipts (T3 without)
+
+### M0
 - [x] Scaffold, shared env/zod, HspClient (mcp + mock), scripts
 - [ ] `pnpm hsp:check` against live HSP (needs IP allowlist)
 - [ ] Buyer wallet funded (human)

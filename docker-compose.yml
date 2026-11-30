@@ -1,0 +1,44 @@
+# Only the dashboard is published. Ledger and seller stay on the internal network.
+# INGEST_TOKEN must be set in .env. Restarts are capped: a non-allowlisted machine must not hammer HSP.
+x-service: &service
+  build: { context: ., target: services }
+  image: deliveryledger-services
+  env_file: .env
+  init: true
+  restart: on-failure:2
+  volumes: ["./data:/app/data"]
+
+services:
+  ledger:
+    <<: *service
+    command: ["node_modules/.bin/tsx", "scripts/serve.ts", "ledger"]
+    environment: { BIND_HOST: 0.0.0.0, LEDGER_URL: "http://ledger:4000", SELLER_URL: "http://seller:4100" }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      retries: 6
+      start_period: 20s
+
+  seller:
+    <<: *service
+    command: ["node_modules/.bin/tsx", "scripts/serve.ts", "seller"]
+    environment: { BIND_HOST: 0.0.0.0, LEDGER_URL: "http://ledger:4000", SELLER_URL: "http://seller:4100" }
+    depends_on: { ledger: { condition: service_healthy } }
+
+  dashboard:
+    build: { context: ., target: dashboard }
+    environment: { LEDGER_URL: "http://ledger:4000" }
+    init: true
+    restart: unless-stopped
+    ports: ["80:3000"]
+    depends_on: { ledger: { condition: service_healthy } }
+
+  # docker compose run --rm hero
+  hero:
+    <<: *service
+    profiles: ["demo"]
+    restart: "no"
+    command: ["node_modules/.bin/tsx", "scripts/run-hero.ts", "--external", "--run", "lightsail"]
+    environment: { LEDGER_URL: "http://ledger:4000", SELLER_URL: "http://seller:4100" }
+    stdin_open: true
+    tty: true

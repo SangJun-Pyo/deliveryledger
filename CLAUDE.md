@@ -4,13 +4,16 @@
 Deadline: 2026-12-03 13:00 KST (internal 12:00). Team / merchant_name: exactly `FinVibe`.
 
 ## Stack
-Node 22.12+, pnpm 10 workspaces (via corepack), TypeScript strict run by tsx (no build; import with `.ts` extension), viem, zod, vitest, Fastify, better-sqlite3, `@modelcontextprotocol/sdk`, `@anthropic-ai/sdk`. Later: Next.js, Foundry.
+Node 22.12+, pnpm 10 workspaces (via corepack), TypeScript strict run by tsx (no build; import with `.ts` extension), viem, zod, vitest, Fastify, better-sqlite3, `@modelcontextprotocol/sdk`, `@anthropic-ai/sdk`, Next.js 16 + Tailwind 4, Foundry (project-local npm binary via `scripts/forge.mjs`).
 
 - `packages/shared`: canonical JSON, hashing, EIP-191 signatures, zod schemas, env
 - `packages/hsp`: `McpHspClient` (real), `MockHspClient` (simulated), cart builder, `payOrder`, `pollPayment`
 - `apps/seller`: terms, delivery, fault injection, upstream forward (once per order)
 - `apps/buyer`: request parsing, policy, resumable purchase (`data/buyer-orders/<key>.json`), validation, signed receipt, heartbeat
 - `apps/ledger`: SQLite, ingest, HSP poller, chain watcher, read API
+  - `rules.ts` pure verdict rules, `evidence.ts` bundles, `anchor.ts` HSK anchoring, `explain.ts` AI summary
+- `apps/dashboard`: reads only from the ledger
+- `contracts`: EvidenceRegistry
 - `scripts/lib/services.ts`: wiring shared by the scripts
 
 ## Commands
@@ -23,6 +26,10 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `pnpm pay:once:mock`: offline, SIMULATED
 - `pnpm demo:hero`: T1/T2/T3 on real HSP; rerun resumes, `-- --run NAME` starts a new set
 - `pnpm demo:hero:mock`: offline, SIMULATED, in `data/mock/<time>`
+- `pnpm demo:hero:mock --keep` + `pnpm dashboard:dev`: look at the UI offline
+- `pnpm demo:batch --real N --sim N` (per seller; stop `serve` first)
+- `pnpm test:contracts`, `pnpm build:contracts`, `pnpm deploy:registry [--mainnet]`
+- `docker compose up -d --build`, then `docker compose run --rm hero`
 - `pnpm serve [ledger|seller]`, `pnpm buy -- --key K "request"`: real HSP only
 
 ## Guardrails
@@ -43,7 +50,17 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `transfers.simulated`, `receipts.terms_match`, `receipts.body_json` and table `meta` are added to the §6 model.
 - `INGEST_TOKEN` protects ingest and is mandatory when the ledger binds beyond 127.0.0.1.
 
-## Current milestone: M1 (M0 live steps still open)
+- A case is frozen and anchored only 30 s after its deadline, so the bundle contains the money flow. Frozen bundles never change; a later receipt only changes the live verdict.
+- Simulated cases are frozen but never anchored. A receipt with a bad signature counts as no receipt.
+- Received amount comes from the settlement tx logs (`payments.received_raw`). Anchors are keyed by case and chain, so hero cases can be re-anchored on mainnet.
+- non_delivery_rate = non-delivery / (completed + non-delivery + insufficient).
+
+## Current milestone: M2 (live steps of M0/M1 still open)
+- [x] Rules with tests, dashboard, contract tests, batch, compose file (image build untested: no Docker daemon)
+- [ ] Deploy EvidenceRegistry to HSK testnet (needs OPERATOR_PRIVATE_KEY with gas), set EVIDENCE_REGISTRY_ADDRESS
+- [ ] Deploy to Lightsail, rerun hero from its IP
+
+### M1
 - [x] Seller, buyer, ledger, `demo:hero`; verified with the mock only
 - [ ] `pnpm demo:hero` on real HSP: payment tx hashes, transfers, attempts, receipts (T3 without)
 

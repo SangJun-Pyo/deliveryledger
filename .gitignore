@@ -10,3 +10,4 @@ dist/
 *.tsbuildinfo
 contracts/out/
 contracts/cache/
+next-env.d.ts

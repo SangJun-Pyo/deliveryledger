@@ -1,0 +1,101 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { Explain } from '@/components/client';
+import { Hash, OrderTags, SimulatedTag, VerdictBadge, flagsOf } from '@/components/ui';
+import { getInfo, getOrder, type Row } from '@/lib/api';
+import { NA, VERDICTS, amount, sharePct, time, txUrl } from '@/lib/format';
+
+export const dynamic = 'force-dynamic';
+
+interface Step { at: string | null; who: string; title: string; body?: ReactNode }
+
+export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const id = decodeURIComponent((await params).id);
+  const [d, info] = await Promise.all([getOrder(id), getInfo()]);
+  if (!d) notFound();
+  const { order: o, payment: p, receipt: r, verdict: v } = d;
+  const terms = JSON.parse(o.terms_json);
+  const events = d.events.map((e): Row => ({ ...e, payload: JSON.parse(e.payload_json) as Row }));
+  const of = (source: string, type: string) => events.filter((e) => e.source === source && e.type === type);
+  const payTx = txUrl(info.explorers, info.paymentChainId, p.tx_hash);
+  const steps: Step[] = [];
+
+  steps.push({
+    at: o.created_at, who: 'Seller', title: 'Terms published and HSP order created',
+    body: <dl className="facts">
+      <dt>Service</dt><dd>{terms.sku}, {terms.priceUsd.toFixed(2)} USD, delivery within {terms.slaSeconds} s</dd>
+      <dt>Terms hash</dt><dd><Hash value={o.terms_hash} /></dd>
+      <dt>flow_id</dt><dd><Hash value={o.flow_id} full /></dd>
+      <dt>payment_request_id</dt><dd><Hash value={o.payment_request_id} full /></dd>
+    </dl>,
+  });
+  for (const e of of('buyer', 'POLICY_DECISION')) steps.push({ at: e.at, who: 'Buyer', title: e.payload.data.approved ? 'Budget policy passed' : `Budget policy refused: ${e.payload.data.violations.join('; ')}` });
+  for (const e of of('buyer', 'APPROVAL')) steps.push({ at: e.at, who: 'Buyer', title: `${e.payload.data.approved ? 'Approved' : 'Declined'} before ${e.payload.data.stage} (${e.payload.data.mode})` });
+  for (const e of of('buyer', 'SIGNED')) steps.push({ at: e.at, who: 'Buyer', title: 'Payment authorization signed', body: <Hash value={e.payload.data.signature} /> });
+  for (const e of of('buyer', 'PAYMENT_SUBMITTED')) steps.push({ at: e.at, who: 'Buyer', title: 'Submitted to HSP' });
+  for (const e of of('buyer', 'REPORTING_OFF')) steps.push({ at: e.at, who: 'Buyer', title: 'Buyer reporting switched off (demo-induced)', body: <span className="text-muted">No heartbeats, attempts or receipt reach the ledger for this order.</span> });
+  for (const e of of('ledger', 'PAYMENT_STATUS')) {
+    const settled = e.payload.to === 'payment-safe' || e.payload.to === 'payment-finalized';
+    steps.push({
+      at: e.at, who: 'HSP', title: e.payload.to,
+      body: settled || e.payload.reason ? <dl className="facts">
+        {settled && <><dt>Transaction</dt><dd><Hash value={e.payload.txHash} href={txUrl(info.explorers, info.paymentChainId, e.payload.txHash)} /></dd>
+          <dt>Attribution verified</dt><dd>{e.payload.attributionVerified === null ? NA : e.payload.attributionVerified ? 'yes' : 'no'}</dd></>}
+        {e.payload.reason && <><dt>Reason</dt><dd>{e.payload.reason}</dd></>}
+      </dl> : undefined,
+    });
+  }
+  for (const t of d.transfers) {
+    const pct = sharePct([t.amount_raw], p.received_raw);
+    steps.push({
+      at: t.block_time, who: t.simulated ? 'Seller' : 'On-chain', title: `Upstream transfer of ${amount(t.amount_raw, info.decimals)}${pct === null ? '' : ` (${pct}% of what was received)`}`,
+      body: t.simulated ? <span className="flex items-center gap-2"><SimulatedTag on /> no transaction</span> : <Hash value={t.tx_hash} href={txUrl(info.explorers, info.paymentChainId, t.tx_hash)} />,
+    });
+  }
+  for (const a of d.attempts) steps.push({ at: a.at, who: 'Buyer', title: `Delivery attempt ${a.n}: ${a.http_status === 200 && !a.error ? 'valid quote received' : a.error ?? `HTTP ${a.http_status}`}`, body: <span className="text-muted">{Math.round(a.latency_ms)} ms</span> });
+  for (const e of of('seller', 'DELIVERY_SERVED')) steps.push({ at: e.at, who: 'Seller', title: 'Seller reports that it served the quote', body: <span className="text-muted">The seller&apos;s claim. It does not decide the verdict.</span> });
+  if (r) steps.push({
+    at: r.signed_at, who: 'Buyer', title: `Receipt: ${r.outcome}`,
+    body: <dl className="facts">
+      <dt>Buyer signature</dt><dd>{r.sig_valid ? '✓ verified' : '✕ invalid'}</dd>
+      <dt>Terms</dt><dd>{r.terms_match ? '✓ match the order' : '✕ do not match'}</dd>
+      <dt>Payload hash</dt><dd><Hash value={r.delivered_payload_hash} /></dd>
+    </dl>,
+  });
+  for (const e of of('ledger', 'VERDICT')) if (!['PENDING_PAYMENT', 'AWAITING_DELIVERY'].includes(e.payload.to) && e.payload.from !== e.payload.to) {
+    steps.push({ at: e.at, who: 'Ledger', title: VERDICTS[e.payload.to]?.label ?? e.payload.to, body: <span className="text-muted">Rule {e.payload.rule}</span> });
+  }
+  for (const a of d.anchors) steps.push({ at: a.anchored_at, who: 'HSK Chain', title: `Evidence hash anchored (chain ${a.chain_id})`, body: <Hash value={a.tx_hash} href={txUrl(info.explorers, a.chain_id, a.tx_hash)} /> });
+  steps.sort((a, b) => Date.parse(a.at ?? '') - Date.parse(b.at ?? ''));
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <p className="text-muted"><Link className="link" href="/">Orders</Link> / {o.seller_id}</p>
+        <h1><VerdictBadge verdict={v?.verdict} large /></h1>
+        <p>{VERDICTS[v?.verdict]?.hint} {v && <span className="text-muted">Rule {v.rule_fired}.</span>}</p>
+        <OrderTags order={o} flags={flagsOf(v?.flags_json)} />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        <ol className="card divide-y divide-line">
+          {steps.map((s, i) => (
+            <li key={i} className="grid gap-x-5 gap-y-1 px-5 py-3.5 sm:grid-cols-[8.5rem_1fr]">
+              <div className="text-sm text-muted"><div className="tabular-nums">{time(s.at)}</div><div className="font-semibold">{s.who}</div></div>
+              <div className="min-w-0"><div className="font-semibold">{s.title}</div>{s.body && <div className="mt-1 text-sm">{s.body}</div>}</div>
+            </li>
+          ))}
+        </ol>
+        <aside className="space-y-5">
+          <div className="card space-y-3 p-5">
+            <h2 className="font-bold">Evidence</h2>
+            <p className="text-sm text-muted">Settlement: <Hash value={p.tx_hash} href={payTx} /></p>
+            <p className="text-sm text-muted">Anchor: {d.anchors.length ? <Hash value={d.anchors[0]!.tx_hash} href={txUrl(info.explorers, d.anchors[0]!.chain_id, d.anchors[0]!.tx_hash)} /> : o.simulated ? 'simulated cases are not anchored' : 'not anchored yet'}</p>
+            <Link className="link" href={`/evidence/${encodeURIComponent(id)}`}>Open the evidence bundle</Link>
+          </div>
+          <div className="card p-5"><Explain id={id} available={info.explain} /></div>
+        </aside>
+      </div>
+    </div>
+  );
+}

@@ -11,6 +11,8 @@
     "pay:once": "tsx scripts/pay-once.ts",
     "serve": "tsx scripts/serve.ts",
     "buy": "tsx scripts/buy.ts",
+    "dashboard:dev": "corepack pnpm --filter @dl/dashboard dev",
+    "dashboard:build": "corepack pnpm --filter @dl/dashboard build",
     "deploy:registry": "tsx scripts/deploy-registry.ts",
     "demo:batch": "tsx scripts/run-batch.ts",
     "demo:hero": "tsx scripts/run-hero.ts",

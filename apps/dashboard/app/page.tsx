@@ -1,0 +1,38 @@
+import Link from 'next/link';
+import { Empty, OrderTags, VerdictBadge, flagsOf } from '@/components/ui';
+import { ledger, type Row } from '@/lib/api';
+import { NA, short, time } from '@/lib/format';
+
+export const dynamic = 'force-dynamic';
+
+export default async function Orders() {
+  const orders = (await ledger<Row[]>('/orders')) ?? [];
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Orders</h1>
+        <p className="text-muted">HSP says whether it was paid. The buyer&apos;s signed receipt says whether it arrived.</p>
+      </div>
+      {orders.length === 0 ? <Empty>No orders yet. Run <span className="mono">pnpm demo:hero</span> to record some.</Empty> : (
+        <div className="card overflow-x-auto">
+          <table className="grid-table">
+            <thead><tr><th>Order</th><th>Seller</th><th className="num">USD</th><th>HSP status</th><th>Buyer receipt</th><th>Verdict</th><th>Context</th></tr></thead>
+            <tbody>
+              {orders.map((o) => (
+                <tr key={o.id}>
+                  <td className="whitespace-nowrap"><Link className="link mono" href={`/orders/${encodeURIComponent(o.id)}`}>{short(o.id, 14, 4)}</Link><div className="text-sm text-muted">{time(o.created_at)}</div></td>
+                  <td className="whitespace-nowrap">{o.seller_id}</td>
+                  <td className="num">{Number(o.price_usd).toFixed(2)}</td>
+                  <td className="whitespace-nowrap">{o.status ?? NA}</td>
+                  <td className="whitespace-nowrap">{o.outcome ? <>{o.outcome}{o.sig_valid ? '' : ' (signature invalid)'}</> : <span className="text-muted">none</span>}</td>
+                  <td><VerdictBadge verdict={o.verdict} /></td>
+                  <td><OrderTags order={o} flags={flagsOf(o.flags_json)} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

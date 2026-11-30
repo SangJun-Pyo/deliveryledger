@@ -129,7 +129,7 @@ corepack pnpm test:contracts
 **Offline, no keys** (everything is labeled `SIMULATED`):
 
 ```bash
-corepack pnpm demo:hero:mock --keep   # terminal 1
+corepack pnpm demo:view               # terminal 1
 corepack pnpm dashboard:dev           # terminal 2, then open http://localhost:3000
 ```
 

@@ -2,7 +2,8 @@
 // A rerun with the same --run name resumes: finished orders are skipped and nothing is paid twice.
 //   pnpm demo:hero [-- --run NAME]   real HSP
 //   pnpm demo:hero -- --external     use running services (LEDGER_URL, SELLER_URL) instead of starting them
-//   pnpm demo:hero:mock [-- --keep]  offline, SIMULATED; --keep leaves the ledger up for the dashboard
+//   pnpm demo:hero:mock [-- --keep]  offline, SIMULATED; --keep leaves the ledger up for the dashboard,
+//                                    --extra N adds N orders per seller for the Sellers page
 import { parseArgs } from 'node:util';
 import { redactSecrets } from '@dl/shared';
 import { createBuyer, createContext, preflight, startLedger, startSeller } from './lib/services.ts';
@@ -19,7 +20,9 @@ const TERMINAL_VERDICTS = [...Object.values(EXPECTED), 'PAYMENT_FAILED'];
 type Row = Record<string, string | number | null>;
 
 async function main() {
-  const { values } = parseArgs({ args: process.argv.slice(2).filter((a) => a !== '--'), options: { mock: { type: 'boolean', default: false }, run: { type: 'string', default: 'hero' }, external: { type: 'boolean', default: false }, keep: { type: 'boolean', default: false } } });
+  const { values } = parseArgs({ args: process.argv.slice(2).filter((a) => a !== '--'), options: { mock: { type: 'boolean', default: false }, run: { type: 'string', default: 'hero' }, external: { type: 'boolean', default: false }, keep: { type: 'boolean', default: false }, extra: { type: 'string', default: '0' } } });
+  if (!/^[0-5]$/.test(values.extra)) throw new Error('--extra takes 0 to 5 (orders per seller)');
+  if (values.extra !== '0' && !values.mock) throw new Error('--extra is for --mock; use demo:batch on real HSP');
   if (values.mock && values.external) throw new Error('--external needs real HSP');
   const c = await createContext({ mock: values.mock });
   const portOf = (u: string) => Number(new URL(u).port || 80);
@@ -45,6 +48,9 @@ async function main() {
     const request = await buyer.parse(REQUEST);
     console.log(`Request: "${REQUEST}"\nParsed (${request.parser}): ${request.from}->${request.to} ${request.amount}`);
     const { parser: _parser, ...quote } = request;
+
+    const extras = c.sellers.flatMap((s) => Array.from({ length: Number(values.extra) }, (_x, i) => ({ key: `extra-${s.id}-${i}`, request: quote, sellerId: s.id })));
+    await Promise.all(extras.map((e) => agent.run(e)));
 
     const flows = new Map<string, string>();
     for (const [i, h] of HEROES.entries()) {

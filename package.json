@@ -18,6 +18,7 @@
     "demo:batch": "tsx scripts/run-batch.ts",
     "demo:hero": "tsx scripts/run-hero.ts",
     "demo:hero:mock": "tsx scripts/run-hero.ts --mock",
+    "demo:view": "tsx scripts/run-hero.ts --mock --keep --extra 5",
     "pay:once:mock": "tsx scripts/pay-once.ts --mock --yes",
     "test": "vitest run",
     "test:contracts": "node scripts/forge.mjs test --root contracts",

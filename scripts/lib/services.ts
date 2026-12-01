@@ -109,16 +109,16 @@ export function createAnchorChain(c: Context): AnchorChain | null {
 
 export interface RunningLedger { ledger: Ledger; url: string; tick(): Promise<void>; close(): Promise<void> }
 
-export async function startLedger(c: Context, o: { port: number; host?: string; pollMs?: number; simClient?: HspClient }): Promise<RunningLedger> {
+export async function startLedger(c: Context, o: { port: number; host?: string; pollMs?: number; simClient?: HspClient; simBoard?: BoardRelay | null }): Promise<RunningLedger> {
   const host = o.host ?? '127.0.0.1';
   if (host !== '127.0.0.1' && !c.env.INGEST_TOKEN) throw new Error('INGEST_TOKEN is required when the ledger is not bound to 127.0.0.1');
   const onError = (m: string) => c.log({ kind: 'ledger_error', simulated: c.mock, error: m });
   const ledger = new Ledger({
     db: openDb(join(c.dataDir, 'ledger.db')), client: c.client, buyer: c.buyer.address, onError, simClient: o.simClient, graceSec: c.env.GRACE_SEC,
     sellers: Object.fromEntries(c.sellers.map((s) => [s.id, s.account.address])), outflowWindowSec: c.env.OUTFLOW_WINDOW_SEC,
-    ruleVersion: c.board ? (c.env.RULE_VERSION as 2 | 3) : 1, revealWindowSec: c.env.REVEAL_WINDOW_SEC, ...(c.board?.simulated ? { clockSkewMs: 1000 } : {}),
+    simBoard: !!o.simBoard, ruleVersion: c.board ? (c.env.RULE_VERSION as 2 | 3) : 1, revealWindowSec: c.env.REVEAL_WINDOW_SEC, ...(c.board?.simulated ? { clockSkewMs: 1000 } : {}),
   });
-  const boardWatcher = c.board ? new BoardWatcher(ledger, c.board) : null;
+  const boardWatchers = c.board ? [new BoardWatcher(ledger, c.board), ...(o.simBoard ? [new BoardWatcher(ledger, o.simBoard, true)] : [])] : [];
   const watcher = c.mock ? null : new ChainWatcher({
     ledger, client: createPublicClient({ transport: http(requireChainEnv(c).rpcUrl) }), chainId: c.chain.chainId,
     token: c.chain.tokenAddress, sellers: c.sellers.map((s) => s.account.address),
@@ -128,13 +128,13 @@ export async function startLedger(c: Context, o: { port: number; host?: string; 
   const anchorer = new Anchorer({ ledger, store: evidence, chain: anchorChain, uriBase: c.env.PUBLIC_URL?.replace(/\/$/, ''), onError, ...(c.mock ? { settleDelayMs: 500 } : {}) });
   const tick = async () => {
     await ledger.poll();
-    await boardWatcher?.tick().catch((e) => onError(`board watcher: ${e instanceof Error ? e.message.split('\n')[0] : e}`));
+    for (const b of boardWatchers) await b.tick().catch((e) => onError(`board watcher: ${e instanceof Error ? e.message.split('\n')[0] : e}`));
     await watcher?.tick().catch((e) => onError(`chain watcher: ${e instanceof Error ? e.message.split('\n')[0] : e}`));
     ledger.reconcile();
     await anchorer.tick();
   };
   const app = buildLedgerApp(ledger, {
-    ingestToken: c.env.INGEST_TOKEN, evidence, anchorChain, relay: c.board ? new Relay(ledger, c.board) : null,
+    ingestToken: c.env.INGEST_TOKEN, evidence, anchorChain, relay: c.board ? new Relay(ledger, c.board, { sim: o.simBoard }) : null,
     explainer: c.env.ANTHROPIC_API_KEY ? createExplainer({ apiKey: c.env.ANTHROPIC_API_KEY, model: c.env.ANTHROPIC_MODEL }) : null,
     info: {
       mode: c.mock ? 'SIMULATED' : 'HSP QA', board: c.board ? { address: c.board.address, chainId: c.board.chainId, simulated: c.board.simulated } : null, merchantName: c.env.MERCHANT_NAME, paymentChainId: c.chain.chainId, token: c.chain.tokenAddress, registry: c.env.EVIDENCE_REGISTRY_ADDRESS ?? null,
@@ -157,7 +157,7 @@ export async function startLedger(c: Context, o: { port: number; host?: string; 
 
 /** Same wallets and settings, mock payments: every record it produces is SIMULATED. */
 export function simulatedContext(c: Context): Context {
-  return { ...c, board: null, mock: true, dataDir: join(c.dataDir, 'sim', new Date().toISOString().replace(/[:.]/g, '-')), client: new MockHspClient({ log: jsonlLogger(join(c.dataDir, 'hsp-log.sim.jsonl')) }), env: { ...c.env, SLA_SECONDS: 5 } };
+  return { ...c, board: c.board && new MemoryBoard(), mock: true, dataDir: join(c.dataDir, 'sim', new Date().toISOString().replace(/[:.]/g, '-')), client: new MockHspClient({ log: jsonlLogger(join(c.dataDir, 'hsp-log.sim.jsonl')) }), env: { ...c.env, SLA_SECONDS: 5, PAYMENT_WINDOW_SEC: 10 } };
 }
 
 export async function startSeller(c: Context, o: { port: number; host?: string; ledgerUrl: string }): Promise<SellerApp & { url: string }> {
@@ -198,7 +198,7 @@ export function createBuyer(c: Context, o: { sellerUrl: string; ledgerUrl: strin
     approve: c.mock || c.env.APPROVAL_MODE === 'policy' ? null : promptApproval,
     stateDir: join(c.dataDir, 'buyer-orders'), fallbackMaxRaw: BigInt(c.env.PAY_ONCE_MAX_RAW),
     ...(c.mock ? { pollMs: 50, backoffMs: 100, heartbeatMs: c.board && !c.board.simulated ? 10_000 : 500 } : {}),
-    ...(c.board ? { board: { reader: c.board, privateKey: c.buyerKey, publicKey: publicKeyOf(c.buyerKey), graceSec: c.env.GRACE_SEC, ...(c.board.simulated ? { pollMs: 100, clockSkewMs: 1000 } : {}) } } : {}),
+    ...(c.board ? { board: { reader: c.board, privateKey: c.buyerKey, publicKey: publicKeyOf(c.buyerKey), graceSec: c.env.GRACE_SEC, ...(c.board.simulated ? { pollMs: 100 } : {}), ...(c.board.simulated && c.env.GRACE_SEC === 1 ? { clockSkewMs: 1000 } : {}) } } : {}),
   });
   return {
     agent, ledger,

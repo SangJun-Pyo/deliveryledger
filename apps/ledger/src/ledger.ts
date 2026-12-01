@@ -22,6 +22,8 @@ export interface LedgerConfig {
   graceSec: number;
   /** 1 = receipts only (default), 2 and 3 = chain witness. */
   ruleVersion?: RuleVersion;
+  /** SIMULATED orders use a board of their own (demo:batch next to real orders). */
+  simBoard?: boolean;
   revealWindowSec?: number;
   clockSkewMs?: number;
   /** Answers for SIMULATED orders living next to real ones; without it they are never polled. */
@@ -286,7 +288,7 @@ export class Ledger {
       commitment: b.commitment && { committedAt: Date.parse(b.commitment.committed_at), deliverBy: Date.parse(b.commitment.deliver_by) },
       delivery: b.delivery && { at: Date.parse(b.delivery.delivered_at) },
       receipt: r && { ...r, receivedAt: at.at ? Date.parse(at.at) : r.signedAt, commitmentMatched: (x.body as Partial<ReceiptBody>).commitmentMatched === true && (x.body as Partial<ReceiptBody>).ciphertextHash === b.delivery?.ciphertext_hash },
-      chainSeenUntil: Number(this.getMeta('board:seen') ?? 0), clockSkewMs: this.c.clockSkewMs ?? 15_000,
+      chainSeenUntil: Number(this.getMeta(this.seenKey(x.simulated === 1)) ?? 0), clockSkewMs: this.c.clockSkewMs ?? 15_000,
     };
     const reveal = b.reveal && { keyMatches: b.reveal.key_matches === 1, commitmentMatch: b.reveal.commitment_match === 1, schemaValid: b.reveal.schema_valid === 1 };
     const d = version === 3 ? decideV3({ ...input, opening: this.opening(id) }) : decideV2({ ...input, reveal, revealWindowSec: this.c.revealWindowSec ?? 300 });
@@ -369,6 +371,8 @@ export class Ledger {
   applyBoard(e: BoardEvent, simulated: boolean): void {
     const id = this.flowOfBoard(e.orderId);
     if (!id) return;
+    // A simulated board says nothing about a real order, nor the real one about orders that have a simulated board.
+    if (simulated ? !this.isSimulated(id) : this.onSimBoard(id)) return;
     const { terms } = this.boardOrder(id)!;
     const at = new Date(e.at * 1000).toISOString();
     const sim = Number(simulated);
@@ -402,8 +406,18 @@ export class Ledger {
     })();
     this.reconcile(id);
   }
-  setBoardSeen(unixSeconds: number): void {
-    this.setMeta('board:seen', String(unixSeconds * 1000));
+  private isSimulated(id: string): boolean {
+    return (this.db.prepare('SELECT simulated FROM orders WHERE id = ?').get(id) as { simulated: number } | undefined)?.simulated === 1;
+  }
+  /** Whether this order lives on the separate simulated board. */
+  onSimBoard(id: string): boolean {
+    return this.c.simBoard === true && this.isSimulated(id);
+  }
+  private seenKey(simulated: boolean): string {
+    return simulated && this.c.simBoard ? 'board:seen:sim' : 'board:seen';
+  }
+  setBoardSeen(unixSeconds: number, simBoard = false): void {
+    this.setMeta(this.seenKey(simBoard), String(unixSeconds * 1000));
   }
   private openDelivery(id: string, key: Pick<PublicInput, 'ephemeralPrivKey' | 'shared'>): PublicCheck {
     const b = this.boardRows(id);

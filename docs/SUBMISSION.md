@@ -9,25 +9,26 @@ Every TODO is filled from real results. Do not submit a TODO, and remove any sen
 | Name | DeliveryLedger |
 | Team / merchant_name | FinVibe |
 | Track | Track 2: Agent Payments & A2A Settlement (HSP) |
-| One-liner | HSP settles the payment. DeliveryLedger proves what was delivered. |
+| One-liner | HSP settles the payment. DeliveryLedger shows what was posted, and lets anyone check it. |
+| DoraHacks build | https://dorahacks.io/build/52826 |
 | Git | https://github.com/SangJun-Pyo/deliveryledger |
 | Video | TODO |
 | Live dashboard | TODO |
 | DeliveryBoard (HSK testnet, 133) | https://testnet-explorer.hskchain.net/address/0x8f502F99b032bd8d74b002AEE4c64FEcE307348B |
 | EvidenceRegistry (HSK testnet, 133) | https://testnet-explorer.hskchain.net/address/0xdbf8a80d6216707c4955696a1b40ad8e33950211 |
-| Hero transactions | TODO T1, T2, T3 payment tx; anchors |
+| Hero transactions | Board transactions: README. TODO real T1 and T5 payment tx and anchors |
 
 ## Short description
 
-An AI agent pays another agent through HSP. The payment settles. Did the service arrive? DeliveryLedger links each order's terms, HSP settlement and on-chain fund movement to the buyer agent's own signed receipt, labels it with deterministic rules, and anchors the evidence hash on HSK Chain.
+An AI agent pays another agent through HSP. The payment settles. Did the service arrive? DeliveryLedger makes the seller commit to its exact answer on HSK Chain before payment and post it encrypted afterwards. It links that to the order's terms, the HSP settlement and the buyer's signed receipt. If the content is disputed, the buyer can prove what the ciphertext decrypts to, and anyone can check it against the commitment.
 
 ## Description
 
 **Problem.** HSP proves that a payment was authorized and settled, not that the purchased service was delivered, and its merchant docs expose no refund or dispute API. Operators handling "I paid but got nothing" stitch the story together by hand.
 
-**Insight.** Forwarding received funds within a minute looks suspicious on-chain, but fund flow alone cannot tell legitimate resale from non-delivery. The buyer-side receipt is the missing data.
+**Insight.** Forwarding received funds within a minute looks suspicious on-chain, but fund flow alone cannot tell legitimate resale from non-delivery. The missing data is what was actually posted, and whether it is what the seller committed to.
 
-**What we built.** A buyer agent that checks a seller's terms against a budget policy, pays through HSP Agentic Payment over MCP, validates the delivered quote and signs a receipt. A seller agent with three identities. A ledger that reads payment state from HSP and transfers from the chain, applies deterministic rules, aggregates exceptions per seller and anchors each case's evidence hash in our EvidenceRegistry contract. A dashboard that shows the whole trail and lets anyone recompute the hash in the browser.
+**What we built.** A buyer agent that checks a seller's terms against a budget policy, pays through HSP Agentic Payment over MCP, reads the encrypted delivery from HSK Chain, checks it against the commitment and signs a receipt. A seller agent with three identities. A ledger that reads payment state from HSP and transfers from the chain, applies deterministic rules, aggregates exceptions per seller and anchors each case's evidence hash in our EvidenceRegistry contract. A dashboard that shows the whole trail and lets anyone recompute the hash in the browser.
 
 **Chain witness.** The seller commits to the exact payload on HSK Chain before payment and posts it encrypted to the buyer afterwards. Anyone can re-check whether something was posted by the deadline. If the posted content is disputed, anyone can check it against the pre-payment commitment: the buyer can prove what the ciphertext decrypts to without its private key and without the seller's cooperation. Commitments and verifiable encryption are known ideas; our difference is commitment before payment, encrypted posting on HSK Chain, and decryption a third party can re-check, for HSP agent-to-agent data sales.
 
@@ -37,9 +38,9 @@ An AI agent pays another agent through HSP. The payment settles. Did the service
 
 **HSK Chain (after real run).** EvidenceRegistry stores one evidence hash per case, with verdict code and rule version. Only a higher rule version can supersede it.
 
-**Not claimed.** A receipt is the buyer's signed statement, not absolute truth. One exception is not an accusation; the outcome is human review. No AI decides verdicts. Anything not from real HSP is labeled SIMULATED.
+**Not claimed.** A receipt is the buyer's signed statement, not absolute truth. One exception is not an accusation; the outcome is human review. No AI decides verdicts. Data quality is not verified, and posting is not reading. Our proof code has not been audited. Anything not from real HSP is labeled SIMULATED.
 
-**Next.** Escrow hook, independent sellers and buyers, countersigned receipts, AML case escalation.
+**Next.** Seller bond compensation for orders not posted by the deadline, escrow hook, independent sellers and buyers, countersigned receipts, AML case escalation.
 
 ## Tech stack
 
@@ -54,11 +55,12 @@ An AI agent pays another agent through HSP. The payment settles. Did the service
 
 ## Checklist for 2026-12-03 (internal 12:00, hard deadline 13:00 KST)
 
-- [ ] T1, T2, T3 paid on real HSP, `attribution_verified = yes`, anchors present
-- [ ] `pnpm report` run, README results committed, README status note updated
+- [ ] T1 and T5 (then T2 to T4) paid on real HSP, `attribution_verified = yes`, anchors present; otherwise the simulated wording stays
+- [ ] `pnpm report` and `pnpm measure` run, README results committed, README status note updated
 - [ ] No TODO left here; "(after real run)" markers and the status note removed or the sentence deleted
 - [ ] `pnpm check:secrets` passes; `.env`, `data/`, `*.local.md` and `*.pem` not in the repo or its history
 - [ ] Repository is public and opens while logged out
 - [ ] Dashboard opens from a phone on mobile data (its address becomes public)
+- [ ] Video version matches reality (A: real HSP, B: HSP pending)
 - [ ] Video plays while logged out
 - [ ] Registration and build submission both completed

@@ -86,7 +86,7 @@ export function buildLedgerApp(ledger: Ledger, o: LedgerAppOptions = {}): Fastif
     if (!check) throw new IngestError(409, 'neither side has opened this delivery; only the buyer can read it');
     let onchain = null;
     try {
-      onchain = (await o.relay?.board.order(caseIdOf(flowId))) ?? null;
+      onchain = (await o.relay?.boardOf(flowId).order(caseIdOf(flowId))) ?? null;
     } catch {
       throw new IngestError(502, 'board chain unreachable');
     }

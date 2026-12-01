@@ -1,9 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { LedgerClient, MemoryBoard, encryptFor, newEphemeralKey, orderIdOf, proveDecryption, publicKeyOf, signProof, signCommit, signDeliver, signReveal, type BoardOrder } from '@dl/shared';
+import { LedgerClient, MemoryBoard, encryptFor, hashCanonical, newEphemeralKey, orderIdOf, proveDecryption, publicKeyOf, signProof, signCommit, signDeliver, signReveal, type BoardOrder } from '@dl/shared';
 import { MockHspClient } from '@dl/hsp';
 import { SimulatedForwarder, buildSeller, type SellerIdentity } from '@dl/seller';
 import { BoardWatcher, Ledger, Relay, buildLedgerApp, openDb } from '@dl/ledger';
@@ -155,6 +156,40 @@ describe('the buyer does not pay without the on-chain commitment', () => {
   it('other payload', async () => expect(await tamper((o) => ({ ...o, commitment: `0x${'1'.repeat(64)}` }))()).toContain('differs from the terms'));
   it('too little time', async () => expect(await tamper((o) => ({ ...o, deliverBy: 1 }))()).toContain('less than the SLA'));
   it('already delivered', async () => expect(await tamper((o) => ({ ...o, deliveredAt: 1 }))()).toContain('already delivered'));
+});
+
+describe('simulated orders next to real ones', () => {
+  it('use their own board; its events never touch a real order, nor the other way round', async () => {
+    const sim = new MockHspClient();
+    const real = Object.assign(Object.create(sim) as MockHspClient, { simulated: false });
+    const [board, simBoard] = [new MemoryBoard(), new MemoryBoard()];
+    const ledger = new Ledger({
+      db: openDb(':memory:'), client: real, simClient: sim, simBoard: true, buyer: buyer.address, sellers: { s1: identity.account.address }, outflowWindowSec: 600, graceSec: 1,
+      ruleVersion: 3, clockSkewMs: 1000,
+    });
+    const commitment = `0x${'ab'.repeat(32)}` as const;
+    const deliverBy = Math.floor(Date.now() / 1000) + 60;
+    const terms = { sku: 'x', priceUsd: 1, slaSeconds: 1, requestHash: hashCanonical(1), sellerId: 's1', payTo: identity.account.address, buyer: buyer.address, buyerPubKey: publicKeyOf(buyerKey), commitment, deliverBy };
+    const relay = new Relay(ledger, board, { sim: simBoard });
+    for (const [flowId, simulated] of [['f-real', false], ['f-sim', true]] as const) {
+      ledger.ingestSeller({ id: randomUUID(), type: 'ORDER_CREATED', flowId, sellerId: 's1', at: new Date().toISOString(), induced: false, simulated, data: { paymentRequestId: 'p', terms, termsHash: hashCanonical(terms), inducedFault: null } });
+      const m = { orderId: orderIdOf(flowId), seller: terms.payTo, buyer: buyer.address, commitment, deliverBy };
+      // An event from the wrong board first: it must not count.
+      const wrong = simulated ? board : simBoard;
+      ledger.applyBoard({ kind: 'committed', ...m, tx: null, at: 1 }, !simulated);
+      expect(ledger.boardRows(flowId).commitment).toBeNull();
+      await relay.commit({ flowId, sellerSig: await signCommit(identity.account, board, m) });
+      expect(await (simulated ? simBoard : board).order(m.orderId)).not.toBeNull();
+      expect(await wrong.order(m.orderId)).toBeNull();
+    }
+    expect(ledger.boardRows('f-sim').commitment).toMatchObject({ simulated: 1 });
+    // MemoryBoard is always labeled simulated, so its event is refused for the real order.
+    expect(ledger.boardRows('f-real').commitment).toBeNull();
+    // "Read up to here" is kept per board: the simulated board's clock proves no absence for real orders.
+    await new BoardWatcher(ledger, simBoard, true).tick();
+    expect(ledger.getMeta('board:seen:sim')).not.toBeNull();
+    expect(ledger.getMeta('board:seen')).toBeNull();
+  });
 });
 
 describe('relay', () => {

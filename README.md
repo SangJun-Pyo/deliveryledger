@@ -2,9 +2,9 @@
 
 **An AI agent paid for FX data. HSP confirmed the payment. But did the agent actually receive what it paid for?**
 
-HSP settles the payment. DeliveryLedger proves what was delivered.
+HSP settles the payment. DeliveryLedger shows what was posted, and lets anyone check it.
 
-HSK Chain Horizon Hackathon, Seoul. Track 2: Agent Payments & A2A Settlement (HSP). Team `FinVibe`.
+HSK Chain Horizon Hackathon, Seoul. Track 2: Agent Payments & A2A Settlement (HSP). Team `FinVibe`. DoraHacks build: https://dorahacks.io/build/52826
 
 > **Status, 1 December 2026: payments are simulated, the delivery witness is real.** **No real HSP payment has been made yet**: our access to the HSP QA endpoint is waiting for IP allowlisting, so payments run against our own offline mock, are stored with `simulated = 1` and shown as `SIMULATED`. `EvidenceRegistry` and `DeliveryBoard` are deployed on HSK Chain testnet, and the `DeliveryBoard` transactions below are real. No case is anchored yet, because simulated cases never are.
 
@@ -30,12 +30,12 @@ Forwarding received funds within a minute looks suspicious on-chain. But **fund 
 | | Money | Buyer's record | Verdict |
 |---|---|---|---|
 | T1 | settled, about 80% forwarded upstream | valid quote, receipt `DELIVERED` | `COMPLETED` |
-| T2 | settled, about 80% forwarded upstream | three failed attempts, receipt `NOT_DELIVERED` | `NON_DELIVERY_SUSPECTED` |
+| T2 | settled, about 80% forwarded upstream | nothing received, receipt `NOT_DELIVERED` | `NON_DELIVERY_SUSPECTED` |
 | T3 | settled, about 80% forwarded upstream | reporting gap, no receipt | `INSUFFICIENT_EVIDENCE` |
 
 T2's fault and T3's reporting gap are switched on for the demo. They are recorded as induced and shown as "demo-induced".
 
-Receipts have a weakness: both sides only report about themselves. A buyer who lies blames an honest seller. The chain witness replaces part of that trust with facts anyone can re-check.
+Receipts have a weakness: both sides only report about themselves. A false complaint makes an honest seller look bad. The chain witness replaces part of that trust with facts anyone can re-check.
 
 ## Chain witness delivery (rule version 3)
 
@@ -96,7 +96,7 @@ After the payment and commitment checks, the first matching row wins ([`rules-v3
 | 4 | the buyer signed `DELIVERED` and the commitment matches | `COMPLETED` |
 | 5 | otherwise | `POSTED_ONCHAIN` |
 
-Sellers are referred to review only for `NOT_POSTED_BY_DEADLINE` and `COMMITTED_PAYLOAD_MISMATCH`. For buyers, `BUYER_CLAIM_NOT_SUPPORTED_BY_PAYLOAD` is counted. Versions 1 and 2 stay in the code for comparison.
+Sellers are referred to review only for `NOT_POSTED_BY_DEADLINE` and `COMMITTED_PAYLOAD_MISMATCH`. For buyers, `BUYER_CLAIM_NOT_SUPPORTED_BY_PAYLOAD` is counted. Version 1 is shown next to it; version 2 was an intermediate step and stays in the code only.
 
 ### Ciphertext format
 
@@ -188,7 +188,7 @@ flowchart LR
   seller -- events --> ledger[Ledger<br/>rules, evidence]
   hsp -- query_payment --> ledger
   chain -- Transfer logs --> ledger
-  ledger -- relay seller-signed actions --> board[(DeliveryBoard<br/>HSK Chain)]
+  ledger -- relay signed actions --> board[(DeliveryBoard<br/>HSK Chain)]
   board -- commitment, delivery --> buyer
   board -- events --> ledger
   ledger -- evidence hash --> registry[(EvidenceRegistry<br/>HSK Chain)]
@@ -198,7 +198,7 @@ flowchart LR
 | Path | What it is |
 |---|---|
 | `packages/hsp` | HSP MCP client, offline mock, guarded payment flow |
-| `packages/shared` | RFC 8785 canonical JSON, hashes, EIP-191 signatures, schemas |
+| `packages/shared` | RFC 8785 canonical JSON, hashes, signatures, schemas, delivery encryption and proofs, DeliveryBoard client |
 | `apps/seller` | Agent card, terms, signed quotes, fault injection, upstream transfer |
 | `apps/buyer` | Request parsing, budget policy, payment, validation, signed receipt |
 | `apps/ledger` | SQLite ledger, HSP poller, chain watcher, rules, evidence, anchoring |
@@ -230,13 +230,13 @@ Rules run in this order ([`rules.ts`](apps/ledger/src/rules.ts), rule version 1)
 - `RAPID_OUTFLOW` (70% or more forwarded within 10 minutes) is a context flag. It never decides a verdict.
 - A receipt without a valid buyer signature counts as no receipt.
 - Heartbeats are stored at arrival time, so an observation gap cannot be filled in later.
-- A seller is referred to review at 3 or more suspected non-deliveries and a rate of 30% or more. One exception is not an accusation.
+- In every version, a seller is referred to review at 3 or more counted exceptions and a rate of 30% or more. One exception is not an accusation.
 
 **Evidence.** After the deadline the case is frozen as a JSON bundle. Its hash is `keccak256(RFC 8785 JSON)`, and `EvidenceRegistry` stores that hash under `keccak256(flow_id)`. An anchor can be replaced only under a higher rule version. The dashboard recomputes the hash in your browser and compares it with the chain.
 
 ## Why not escrow?
 
-Per-call API purchases are instant-pay. Escrow adds latency, cost and the question of who validates. Even with escrow, *someone has to decide whether delivery happened*. The buyer-signed receipt and the evidence bundle are the input to that decision. An escrow hook is on the roadmap.
+Per-call API purchases are instant-pay. Escrow adds latency, cost and the question of who validates. Even with escrow, *someone has to decide whether delivery happened*. The commitment, the posting, the buyer-signed receipt and the evidence bundle are the input to that decision. An escrow hook is on the roadmap.
 
 ## Honest limitations
 
@@ -246,6 +246,7 @@ Per-call API purchases are instant-pay. Escrow adds latency, cost and the questi
 - A seller can still post nothing. Anyone can re-check that; nothing is refunded.
 - Opening a delivery makes that payload public forever. No rule forces a seller to reveal, and a buyer proof opens only that buyer's own purchase.
 - A buyer proof can be recorded once per order. A buyer that submits a wrong one can only hurt its own case.
+- The code for the decryption proof and for the proof of key knowledge was written by us and has not been audited externally.
 - The commitment is stored under `keccak256(flow_id)`, first come first served. Someone who learns a flow ID early could take the slot; the buyer then refuses to pay.
 - The buyer's public key is in the terms, so it is public in the evidence.
 - A receipt is the buyer's statement. The signature proves who said it and that it was not changed, not that it is true. A dishonest buyer can sign `NOT_DELIVERED`; that is why the outcome is "review", and why a complaint alone decides nothing in version 3. The seller's own delivery record is kept next to it.

@@ -23,12 +23,13 @@ async function main() {
 
   const c = await createContext({ mock: values.mock });
   if (c.mock && real) throw new Error('--real needs HSP_MODE=mcp');
+  if (c.mock && !values.mock) throw new Error('HSP_MODE=mock: use --mock (offline), so that no real DeliveryBoard transactions are sent for a batch');
   const simC = c.mock ? c : simulatedContext(c);
   const port = (u: string) => Number(new URL(u).port || 80);
   const open: (() => unknown)[] = [];
   try {
     if (real) await preflight(c, real * c.sellers.length);
-    const ledger = await startLedger(c, { port: port(c.env.LEDGER_URL), simClient: simC.client, pollMs: c.mock ? 500 : 15_000 });
+    const ledger = await startLedger(c, { port: port(c.env.LEDGER_URL), simClient: simC.client, simBoard: c.mock ? null : simC.board, pollMs: c.mock ? 500 : 15_000 });
     open.push(() => ledger.close());
     const results: Record<string, number> = {};
     const tally = (key: string) => { results[key] = (results[key] ?? 0) + 1; };

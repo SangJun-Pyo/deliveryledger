@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { AutoRefresh, Nav } from '@/components/client';
 import './globals.css';
 
-export const metadata: Metadata = { title: 'DeliveryLedger', description: 'HSP settles the payment. DeliveryLedger proves what was delivered.' };
+export const metadata: Metadata = { title: 'DeliveryLedger', description: 'HSP settles the payment. DeliveryLedger shows what was posted, and lets anyone check it.' };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (

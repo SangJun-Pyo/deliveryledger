@@ -77,7 +77,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - [ ] B4: not started, waits for a real HSP payment
 - [x] 12/1: T1-T5 with real board transactions, payments SIMULATED (README board block)
 - [x] `demo:batch --sim`: SIMULATED orders next to real ones use an in-memory board of their own; events never cross labels. With `HSP_MODE=mock` only `--mock` is allowed (no gas for batches)
-- [ ] Server: `env:push` with the new addresses (show the list first), redeploy
+- [x] 12/1: server has the v3 code, new addresses (`HSP_MODE=mock`), both images built, 246 tests x3; no container running
 
 ### M3
 - [x] README, `docs/DEMO_SCRIPT.md`, `docs/SUBMISSION.md`, `pnpm report`; README steps verified in a fresh clone (mock only)

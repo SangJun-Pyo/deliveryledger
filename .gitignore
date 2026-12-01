@@ -11,3 +11,5 @@ dist/
 contracts/out/
 contracts/cache/
 next-env.d.ts
+*.local.md
+*.pem

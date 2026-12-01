@@ -5,4 +5,8 @@ keys=$(git grep --cached -lE "PRIVATE_KEY[[:space:]]*[=:][[:space:]]*[\"']?(0x)?
 if [ -n "$keys" ]; then echo "Private key found in: $keys" >&2; bad=1; fi
 envs=$(git ls-files --cached | grep -E '(^|/)\.env(\..*)?$' | grep -v '\.env\.example$')
 if [ -n "$envs" ]; then echo ".env file is tracked: $envs" >&2; bad=1; fi
+infra=$(git ls-files --cached | grep -E '\.(local\.md|pem)$')
+if [ -n "$infra" ]; then echo "Local-only file is tracked: $infra" >&2; bad=1; fi
+pem=$(git grep --cached -lE -e '-----BEGIN [A-Z ]*PRIVATE KEY' -- . ':!.githooks' 2>/dev/null)
+if [ -n "$pem" ]; then echo "Private key block found in: $pem" >&2; bad=1; fi
 exit $bad

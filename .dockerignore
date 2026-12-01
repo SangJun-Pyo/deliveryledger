@@ -7,3 +7,5 @@ data
 **/.next
 contracts/out
 contracts/cache
+**/*.local.md
+**/*.pem

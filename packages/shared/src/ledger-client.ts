@@ -29,9 +29,9 @@ export class LedgerClient {
   }
 
   /** Fire-and-forget without queueing: a late heartbeat would be a false observation. */
-  async heartbeat(agent: string): Promise<void> {
+  async heartbeat(agent: string, simulated: boolean): Promise<void> {
     try {
-      await this.send({ path: '/ingest/heartbeat', body: { agent, ts: new Date().toISOString() } });
+      await this.send({ path: '/ingest/heartbeat', body: { agent, ts: new Date().toISOString(), simulated } });
     } catch { /* the gap is the signal */ }
   }
 

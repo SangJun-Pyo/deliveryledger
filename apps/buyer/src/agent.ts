@@ -69,15 +69,17 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.max(0,
 export class Heartbeat {
   private timer: NodeJS.Timeout | null = null;
   private readonly ledger: LedgerClient;
+  private readonly simulated: boolean;
   private readonly ms: number;
-  constructor(ledger: LedgerClient, ms = 10_000) {
+  constructor(ledger: LedgerClient, simulated: boolean, ms = 10_000) {
     this.ledger = ledger;
+    this.simulated = simulated;
     this.ms = ms;
   }
   async start(): Promise<void> {
     if (this.timer) return;
-    this.timer = setInterval(() => void this.ledger.heartbeat('buyer'), this.ms);
-    await this.ledger.heartbeat('buyer');
+    this.timer = setInterval(() => void this.ledger.heartbeat('buyer', this.simulated), this.ms);
+    await this.ledger.heartbeat('buyer', this.simulated);
   }
   stop(): void {
     if (this.timer) clearInterval(this.timer);
@@ -92,7 +94,7 @@ export class BuyerAgent {
 
   constructor(o: BuyerOptions) {
     this.o = o;
-    this.heartbeat = new Heartbeat(o.ledger, o.heartbeatMs);
+    this.heartbeat = new Heartbeat(o.ledger, o.client.simulated, o.heartbeatMs);
     mkdirSync(o.stateDir, { recursive: true });
   }
 

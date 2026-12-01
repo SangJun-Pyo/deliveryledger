@@ -53,7 +53,7 @@ export function buildLedgerApp(ledger: Ledger, o: LedgerAppOptions = {}): Fastif
   app.post('/ingest/receipt', async (req) => ({ ok: true, ...(await ledger.ingestReceipt(parse(signedReceiptSchema, req.body))) }));
   app.post('/ingest/heartbeat', async (req) => {
     const h = parse(heartbeatSchema, req.body);
-    ledger.heartbeat(h.agent, h.ts);
+    ledger.heartbeat(h.agent, h.ts, h.simulated);
     return { ok: true };
   });
 

@@ -65,7 +65,12 @@ export class Ledger {
 
   /** False when this event id was already stored. */
   private record(id: string, orderId: string | null, source: string, type: string, payload: unknown, at: string): boolean {
-    return this.db.prepare('INSERT OR IGNORE INTO events VALUES (?,?,?,?,?,?)').run(id, orderId, source, type, JSON.stringify(payload), at).changes === 1;
+    return this.db.prepare('INSERT OR IGNORE INTO events VALUES (?,?,?,?,?,?,?)').run(id, orderId, source, type, JSON.stringify(payload), at, this.simulatedFlag(orderId, payload)).changes === 1;
+  }
+  /** The order's label decides. Before the order is stored, the event's own label; a simulated client always counts. */
+  private simulatedFlag(orderId: string | null, payload?: unknown): number {
+    const row = orderId === null ? undefined : this.db.prepare('SELECT simulated FROM orders WHERE id = ?').get(orderId) as { simulated: number } | undefined;
+    return row?.simulated ?? Number(this.c.client.simulated || (payload as { simulated?: unknown } | null | undefined)?.simulated === true);
   }
   private note(orderId: string | null, type: string, payload: unknown) {
     this.record(randomUUID(), orderId, 'ledger', type, payload, this.now());
@@ -87,7 +92,7 @@ export class Ledger {
           e.flowId, e.sellerId, e.flowId, paymentRequestId, JSON.stringify(terms), termsHash, terms.priceUsd, terms.slaSeconds,
           e.at, Number(e.simulated || this.c.client.simulated), inducedFault,
         );
-        this.db.prepare('INSERT INTO payments (order_id, pay_to) VALUES (?,?)').run(e.flowId, terms.payTo);
+        this.db.prepare('INSERT INTO payments (order_id, pay_to, simulated) VALUES (?,?,?)').run(e.flowId, terms.payTo, this.simulatedFlag(e.flowId));
         return;
       }
       const row = this.db.prepare('SELECT seller_id, simulated FROM orders WHERE id = ?').get(e.flowId) as { seller_id: string; simulated: number } | undefined;
@@ -130,8 +135,8 @@ export class Ledger {
   }
 
   private addAttempt(orderId: string, a: z.infer<typeof deliveryAttemptSchema>) {
-    this.db.prepare('INSERT OR IGNORE INTO delivery_attempts (order_id, n, http_status, latency_ms, error, at) VALUES (?,?,?,?,?,?)')
-      .run(orderId, a.n, a.httpStatus, a.latencyMs, a.error, a.at);
+    this.db.prepare('INSERT OR IGNORE INTO delivery_attempts (order_id, n, http_status, latency_ms, error, at, simulated) VALUES (?,?,?,?,?,?,?)')
+      .run(orderId, a.n, a.httpStatus, a.latencyMs, a.error, a.at, this.simulatedFlag(orderId));
   }
 
   /** First valid receipt wins. An invalid one is kept for display but never replaces or blocks a valid one. */
@@ -148,8 +153,8 @@ export class Ledger {
       if (old && old.body_json === bodyJson && (old.sig_valid || !sigValid)) return; // same receipt again
       this.note(r.flowId, 'RECEIPT_RECEIVED', { outcome: r.outcome, sigValid, termsMatch });
       if (old?.sig_valid) throw new IngestError(409, 'a valid receipt is already recorded');
-      this.db.prepare('INSERT OR REPLACE INTO receipts VALUES (?,?,?,?,?,?,?,?,?)').run(
-        r.flowId, r.outcome, r.deliveredPayloadHash, JSON.stringify(r.attempts), buyerSig, Number(sigValid), Number(termsMatch), r.signedAt, bodyJson,
+      this.db.prepare('INSERT OR REPLACE INTO receipts VALUES (?,?,?,?,?,?,?,?,?,?)').run(
+        r.flowId, r.outcome, r.deliveredPayloadHash, JSON.stringify(r.attempts), buyerSig, Number(sigValid), Number(termsMatch), r.signedAt, bodyJson, this.simulatedFlag(r.flowId),
       );
       if (sigValid) for (const a of r.attempts) this.addAttempt(r.flowId, a);
     })();
@@ -157,9 +162,9 @@ export class Ledger {
     return { sigValid, termsMatch };
   }
 
-  heartbeat(agent: string, _claimed: string): void {
+  heartbeat(agent: string, _claimed: string, simulated: boolean): void {
     // Stored at arrival time: a sender must not be able to backfill an observation window.
-    this.db.prepare('INSERT INTO heartbeats VALUES (?,?)').run(agent, this.now());
+    this.db.prepare('INSERT INTO heartbeats VALUES (?,?,?)').run(agent, this.now(), Number(simulated || this.c.client.simulated));
   }
 
   /** Queries HSP for every order without a stop status. Orders older than 24 h are left alone. */
@@ -256,13 +261,14 @@ export class Ledger {
 
   private reconcileOne(id: string): void {
     const o = this.db.prepare('SELECT o.sla_seconds, p.* FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.id = ?').get(id) as
-      { sla_seconds: number; status: string | null; settled_at: string | null; received_raw: string | null; token_total_raw: string | null } | undefined;
+      { sla_seconds: number; simulated: number; status: string | null; settled_at: string | null; received_raw: string | null; token_total_raw: string | null } | undefined;
     if (!o) return;
     const settledAt = o.settled_at ? Date.parse(o.settled_at) : null;
     const { graceSec, outflowWindowSec } = this.c;
     const deadline = deadlineOf({ settledAt, slaSeconds: o.sla_seconds, graceSec });
-    const beats = settledAt === null || deadline === null ? [] : (this.db.prepare("SELECT ts FROM heartbeats WHERE agent = 'buyer' AND ts BETWEEN ? AND ?")
-      .all(new Date(settledAt).toISOString(), new Date(deadline).toISOString()) as { ts: string }[]).map((h) => Date.parse(h.ts));
+    // A simulated buyer's heartbeats never cover a real order, nor the other way round.
+    const beats = settledAt === null || deadline === null ? [] : (this.db.prepare("SELECT ts FROM heartbeats WHERE agent = 'buyer' AND simulated = ? AND ts BETWEEN ? AND ?")
+      .all(o.simulated, new Date(settledAt).toISOString(), new Date(deadline).toISOString()) as { ts: string }[]).map((h) => Date.parse(h.ts));
     const r = this.db.prepare('SELECT outcome, sig_valid, terms_match, signed_at FROM receipts WHERE order_id = ?').get(id) as
       { outcome: 'DELIVERED' | 'NOT_DELIVERED' | 'INVALID_DELIVERY'; sig_valid: number; terms_match: number; signed_at: string } | undefined;
     const failed = this.db.prepare('SELECT count(*) AS n FROM delivery_attempts WHERE order_id = ? AND (error IS NOT NULL OR http_status IS NULL OR http_status <> 200)').get(id) as { n: number };
@@ -279,7 +285,7 @@ export class Ledger {
     const old = this.db.prepare('SELECT verdict, flags_json, rule_fired, rule_version FROM verdicts WHERE order_id = ?').get(id) as
       { verdict: string; flags_json: string; rule_fired: string; rule_version: number } | undefined;
     if (old && old.verdict === d.verdict && old.flags_json === flags && old.rule_fired === d.rule && old.rule_version === RULE_VERSION) return;
-    this.db.prepare('INSERT OR REPLACE INTO verdicts VALUES (?,?,?,?,?,?)').run(id, d.verdict, flags, d.rule, RULE_VERSION, this.now());
+    this.db.prepare('INSERT OR REPLACE INTO verdicts VALUES (?,?,?,?,?,?,?)').run(id, d.verdict, flags, d.rule, RULE_VERSION, this.now(), o.simulated);
     this.note(id, 'VERDICT', { from: old?.verdict ?? null, to: d.verdict, flags: d.flags, rule: d.rule, ruleVersion: RULE_VERSION });
   }
 

@@ -18,4 +18,4 @@ export const buyerEventSchema = z.object({
 });
 export type BuyerEvent = z.infer<typeof buyerEventSchema>;
 
-export const heartbeatSchema = z.object({ agent: z.string().min(1), ts: timestamp });
+export const heartbeatSchema = z.object({ agent: z.string().min(1), ts: timestamp, simulated: z.boolean() });

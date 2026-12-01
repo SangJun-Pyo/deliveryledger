@@ -214,7 +214,7 @@ describe('HTTP', () => {
       app.inject({ method: 'POST', url, payload, headers: auth ? { authorization: auth } : {} }).then((r) => r.statusCode);
     const good = `Bearer ${'x'.repeat(16)}`;
     expect(await post('/ingest/seller-event', created())).toBe(401);
-    expect(await post('/ingest/heartbeat', { agent: 'buyer', ts: iso(0) }, 'Bearer nope')).toBe(401);
+    expect(await post('/ingest/heartbeat', { agent: 'buyer', ts: iso(0), simulated: false }, 'Bearer nope')).toBe(401);
     expect(await post('/ingest/seller-event', { x: 1 }, good)).toBe(400);
     expect(await post('/ingest/seller-event', created(), good)).toBe(200);
     expect(await post('/ingest/receipt', await sign(body()), good)).toBe(200);
@@ -224,7 +224,46 @@ describe('HTTP', () => {
   });
   it('stores heartbeats at arrival time, so a gap cannot be backfilled', () => {
     clock = T0 + 99_000;
-    ledger.heartbeat('buyer', iso(1));
+    ledger.heartbeat('buyer', iso(1), false);
     expect(ledger.db.prepare('SELECT ts FROM heartbeats').all()).toEqual([{ ts: iso(99) }]);
+  });
+});
+
+describe('simulated and real data never mix', () => {
+  const failed = { n: 1, httpStatus: 503, latencyMs: 5, error: 'HTTP 503', at: iso(1) };
+  const run = (orderSimulated: boolean, beatSimulated: boolean) => {
+    const real = Object.assign(Object.create(client), { simulated: false }) as MockHspClient;
+    const l = new Ledger({
+      db: openDb(':memory:'), client: real, buyer: buyer.address, sellers: { s1: seller.address },
+      outflowWindowSec: 600, graceSec: 30, now: () => clock, onError: (m) => errors.push(m),
+    });
+    l.ingestSeller(created({ simulated: orderSimulated }));
+    l.applyStatus('f1', status('payment-finalized'));
+    l.ingestBuyer({ id: randomUUID(), type: 'DELIVERY_ATTEMPT', flowId: 'f1', at: iso(1), induced: false, simulated: orderSimulated, data: failed });
+    for (let s = 0; s <= 90; s += 10) {
+      clock = T0 + s * 1000;
+      l.heartbeat('buyer', iso(s), beatSimulated);
+    }
+    clock = T0 + 91_000;
+    l.reconcile();
+    return (l.getOrder('f1')!.verdict as any).verdict;
+  };
+  it.each([
+    [false, false, 'NON_DELIVERY_SUSPECTED'], [true, true, 'NON_DELIVERY_SUSPECTED'],
+    [false, true, 'INSUFFICIENT_EVIDENCE'], [true, false, 'INSUFFICIENT_EVIDENCE'],
+  ])('order simulated=%s, heartbeats simulated=%s: %s', (o, b, want) => {
+    expect(run(o, b)).toBe(want);
+  });
+
+  it('labels every table', async () => {
+    ledger.ingestSeller(created());
+    ledger.applyStatus('f1', status('payment-finalized'));
+    await ledger.ingestReceipt(await sign(body()));
+    ledger.ingestSeller(ev('UPSTREAM_TRANSFER_SENT', { txHash: null, amountRaw: '8', receivedRaw: '10', to: 'x', token: 't', from: seller.address, simulated: true }));
+    ledger.heartbeat('buyer', iso(0), false);
+    for (const t of ['orders', 'payments', 'transfers', 'delivery_attempts', 'receipts', 'heartbeats', 'verdicts', 'events']) {
+      const row = ledger.db.prepare(`SELECT count(*) n, min(simulated) m FROM ${t}`).get() as { n: number; m: number };
+      expect([t, row.n > 0, row.m]).toEqual([t, true, 1]);
+    }
   });
 });

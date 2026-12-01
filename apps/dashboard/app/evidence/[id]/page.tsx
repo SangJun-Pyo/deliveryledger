@@ -4,7 +4,9 @@ import { Recompute } from '@/components/client';
 import { Hash, SimulatedTag, VerdictBadge } from '@/components/ui';
 import { getInfo, ledger, type Row } from '@/lib/api';
 import { txUrl } from '@/lib/format';
+import { meta } from '@/lib/meta';
 
+export const metadata = meta("Evidence", "The frozen evidence bundle of one order. Recompute its hash in your browser.");
 export const dynamic = 'force-dynamic';
 
 export default async function EvidencePage({ params }: { params: Promise<{ id: string }> }) {

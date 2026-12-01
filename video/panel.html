@@ -2,43 +2,43 @@
 <html lang="en">
 <meta charset="utf-8">
 <style>
-  :root { --bg: #12201b; --ink: #eef4f0; --muted: #93a69d; --line: #33473f; --accent: #6fcfb4; --bad: #ff7a70; --warn: #fbb315; }
+  :root { --bg: #191e1b; --page: #101412; --ink: #eaf0ec; --muted: #bcc8c1; --line: #3a463f; --accent: #6fcfb4; --bad: #ff7a70; --warn: #fbb315; }
   * { box-sizing: border-box; margin: 0; }
-  body { width: 768px; height: 1080px; background: var(--bg); color: var(--ink); font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; padding: 56px 52px; display: flex; flex-direction: column; overflow: hidden; }
+  body { width: 768px; height: 1080px; background: var(--bg); color: var(--ink); font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; padding: 48px 44px 42px; display: flex; flex-direction: column; overflow: hidden; border-left: 2px solid var(--line); }
   #dots { display: flex; gap: 12px; }
-  #dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--line); transition: background .4s; }
+  #dots i { width: 16px; height: 16px; border-radius: 50%; background: var(--line); transition: background .4s; }
   #dots i.past { background: var(--muted); } #dots i.on { background: var(--accent); }
-  svg { width: 664px; height: 470px; margin: 34px 0 20px; }
-  .node rect { fill: #1b2d26; stroke: var(--line); stroke-width: 2; } .node text { fill: var(--ink); font-size: 25px; font-weight: 650; text-anchor: middle; }
-  .node .sub { fill: var(--muted); font-size: 18px; font-weight: 400; }
-  .edge { opacity: .16; transition: opacity .5s; } .edge.on { opacity: 1; }
-  .edge path { stroke: var(--accent); stroke-width: 4; fill: none; marker-end: url(#a); } .edge text { fill: var(--accent); font-size: 20px; font-weight: 650; text-anchor: middle; }
+  svg { width: 680px; height: 430px; margin: 26px 0 30px; flex: none; }
+  .node rect { fill: var(--page); stroke: var(--line); stroke-width: 2.5; } .node text { fill: var(--ink); font-size: 30px; font-weight: 700; text-anchor: middle; }
+  .node .sub { fill: var(--muted); font-size: 24px; font-weight: 400; }
+  .edge { opacity: .22; transition: opacity .5s; } .edge.on { opacity: 1; }
+  .edge path { stroke: var(--accent); stroke-width: 5; fill: none; marker-end: url(#a); } .edge text { fill: var(--accent); font-size: 28px; font-weight: 700; text-anchor: middle; }
   .edge:not(.on) text { opacity: 0; }
   .edge.bad path { stroke: var(--bad); marker-end: url(#b); stroke-dasharray: 10 8; } .edge.bad text { fill: var(--bad); }
   .edge.only { opacity: 0; } .edge.only.on { opacity: 1; }
-  #fade { transition: opacity .5s; flex: 1; display: flex; flex-direction: column; gap: 30px; } #fade.out { opacity: 0; }
-  #caption { font-size: 45px; line-height: 1.22; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
-  #chips { display: flex; flex-wrap: wrap; gap: 12px; } #chips span { border: 2px solid var(--line); border-radius: 999px; padding: 8px 18px; font-size: 22px; font-weight: 600; } #chips .sim { border: 3px dashed var(--warn); color: var(--warn); border-radius: 8px; }
-  #foot { color: var(--muted); font-size: 20px; }
+  #fade { transition: opacity .5s; flex: 1; display: flex; flex-direction: column; gap: 28px; } #fade.out { opacity: 0; }
+  #caption { font-size: 58px; line-height: 1.14; font-weight: 750; letter-spacing: -.015em; text-wrap: balance; }
+  #chips { display: flex; flex-wrap: wrap; gap: 12px; } #chips span { border: 2.5px solid var(--line); border-radius: 999px; padding: 9px 20px; font-size: 28px; font-weight: 650; } #chips .sim { border: 4px dashed var(--warn); color: var(--warn); border-radius: 10px; }
+  #foot { color: var(--muted); font-size: 25px; line-height: 1.3; }
 </style>
 <body>
   <div id="dots"></div>
-  <svg viewBox="0 0 664 470">
-    <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6fcfb4"/></marker><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a70"/></marker></defs>
-    <g class="edge" data-e="pay"><path d="M196 96H246"/><text x="222" y="76">pay</text></g>
-    <g class="edge" data-e="settle"><path d="M418 96H466"/><text x="442" y="76">settle</text></g>
-    <g class="edge" data-e="ask"><path d="M100 48C140 8 520 8 560 46"/><text x="330" y="40">ask</text></g>
-    <g class="edge" data-e="commit"><path d="M510 146L420 338"/><text x="402" y="226">commit</text></g>
-    <g class="edge" data-e="post"><path d="M580 146L500 338"/><text x="606" y="252">post</text></g>
-    <g class="edge bad only" data-e="badpost"><path d="M580 146L500 338"/><text x="592" y="252">other data</text></g>
-    <g class="edge bad only" data-e="nopost"><path d="M580 146L500 338"/><text x="592" y="252">nothing</text></g>
-    <g class="edge" data-e="read"><path d="M262 338L164 150"/><text x="268" y="226">read</text></g>
-    <g class="edge only" data-e="proof"><path d="M92 146L188 338"/><text x="94" y="252">proof</text></g>
-    <g class="edge only" data-e="check"><path d="M332 462V432"/><text x="400" y="460"></text></g>
-    <g class="node"><rect x="8" y="46" width="184" height="98" rx="14"/><text x="100" y="92">Buyer agent</text><text class="sub" x="100" y="120">signs, checks</text></g>
-    <g class="node"><rect x="250" y="46" width="164" height="98" rx="14"/><text x="332" y="92">HSP</text><text class="sub" x="332" y="120">settles payment</text></g>
-    <g class="node"><rect x="470" y="46" width="186" height="98" rx="14"/><text x="563" y="92">Seller</text><text class="sub" x="563" y="120">sells data</text></g>
-    <g class="node"><rect x="132" y="342" width="430" height="88" rx="14"/><text x="347" y="382">DeliveryBoard on HSK Chain</text><text class="sub" x="347" y="410">public, anyone can read and re-check</text></g>
+  <svg viewBox="0 0 680 430">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6fcfb4"/></marker><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a70"/></marker></defs>
+    <g class="edge" data-e="pay"><path d="M204 104H244"/><text x="224" y="38">pay</text></g>
+    <g class="edge" data-e="settle"><path d="M434 104H474"/><text x="454" y="38">settle</text></g>
+    <g class="edge only" data-e="ask"><path d="M102 50C160 2 520 2 572 48"/><text x="340" y="46">ask</text></g>
+    <g class="edge" data-e="commit"><path d="M524 158L440 312"/><text x="408" y="226">commit</text></g>
+    <g class="edge" data-e="post"><path d="M606 158L522 312"/><text x="622" y="254">post</text></g>
+    <g class="edge bad only" data-e="badpost"><path d="M606 158L522 312"/><text x="606" y="216" style="text-anchor:end;transform:translateX(74px)">other</text><text x="606" y="250" style="text-anchor:end;transform:translateX(70px)">data</text></g>
+    <g class="edge bad only" data-e="nopost"><path d="M606 158L522 312"/><text x="622" y="254">nothing</text></g>
+    <g class="edge" data-e="read"><path d="M250 312L160 158"/><text x="252" y="226">read</text></g>
+    <g class="edge only" data-e="proof"><path d="M92 158L182 312"/><text x="86" y="254">proof</text></g>
+    <g class="edge only" data-e="check"><path d="M340 430V418"/></g>
+    <g class="node"><rect x="4" y="54" width="196" height="100" rx="14"/><text x="102" y="100">Buyer agent</text><text class="sub" x="102" y="133">signs, checks</text></g>
+    <g class="node"><rect x="250" y="54" width="180" height="100" rx="14"/><text x="340" y="100">HSP</text><text class="sub" x="340" y="133">settles</text></g>
+    <g class="node"><rect x="480" y="54" width="196" height="100" rx="14"/><text x="578" y="100">Seller</text><text class="sub" x="578" y="133">sells data</text></g>
+    <g class="node board"><rect x="104" y="318" width="472" height="96" rx="14"/><text x="340" y="362">DeliveryBoard on HSK Chain</text><text class="sub" x="340" y="395">public, anyone can re-check</text></g>
   </svg>
   <div id="fade"><div id="caption"></div><div id="chips"></div></div>
   <div id="foot"></div>
@@ -49,10 +49,11 @@
   window.beat = (i, b) => {
     [...$('dots').children].forEach((d, k) => { d.className = k < i ? 'past' : k === i ? 'on' : ''; });
     document.querySelectorAll('.edge').forEach((e) => e.classList.toggle('on', b.edges.includes(e.dataset.e)));
+    document.querySelector('.board rect').style.stroke = b.edges.includes('check') ? '#6fcfb4' : '';
     $('fade').classList.add('out');
     setTimeout(() => {
       $('caption').textContent = b.caption;
-      $('caption').style.fontSize = b.caption.length > 70 ? '36px' : '';
+      $('caption').style.fontSize = b.caption.length > 85 ? '43px' : b.caption.length > 66 ? '50px' : '';
       $('chips').replaceChildren(...b.chips.map((c) => { const s = document.createElement('span'); s.textContent = c; if (c.startsWith('SIMULATED')) s.className = 'sim'; return s; }));
       $('fade').classList.remove('out');
     }, i === 0 ? 0 : 500);

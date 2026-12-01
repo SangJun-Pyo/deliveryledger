@@ -3,21 +3,22 @@
 <meta charset="utf-8">
 <style>
   * { box-sizing: border-box; margin: 0; }
-  body { width: 1920px; height: 1080px; background: #12201b; color: #eef4f0; font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; padding: 130px 150px; display: flex; flex-direction: column; justify-content: space-between; }
-  h1 { font-size: 66px; letter-spacing: -.02em; } h1 small { display: block; font-size: 32px; font-weight: 500; color: #93a69d; margin-top: 14px; letter-spacing: 0; }
-  #caption { font-size: 78px; line-height: 1.16; font-weight: 750; letter-spacing: -.02em; max-width: 1500px; text-wrap: balance; }
-  #limit { font-size: 30px; color: #93a69d; margin-top: 34px; }
-  dl { display: grid; grid-template-columns: max-content 1fr; gap: 10px 34px; font-size: 29px; } dt { color: #93a69d; } dd { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 27px; }
-  #note { font-size: 32px; font-weight: 650; color: #fbb315; }
+  body { width: 1920px; height: 1080px; background: #101412; color: #eaf0ec; font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; padding: 96px 130px 88px; display: flex; flex-direction: column; justify-content: space-between; border-bottom: 18px solid #6fcfb4; }
+  img { height: 112px; display: block; } #team { font-size: 36px; color: #bcc8c1; margin-top: 18px; }
+  #caption { font-size: 92px; line-height: 1.1; font-weight: 750; letter-spacing: -.025em; max-width: 1640px; text-wrap: balance; }
+  #limit { font-size: 36px; color: #bcc8c1; margin-top: 30px; max-width: 1640px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 36px; font-size: 33px; } dt { color: #bcc8c1; } dd { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 31px; }
+  #bottom { font-size: 37px; font-weight: 650; color: #fbb315; } dl { font-weight: 400; color: #eaf0ec; }
 </style>
-<body><h1>DeliveryLedger<small>Team FinVibe · HSK Chain Horizon · Track 2: Agent Payments &amp; A2A Settlement (HSP)</small></h1><div><div id="caption"></div><div id="limit"></div></div><div id="bottom"></div></body>
+<body><div><img src="../brand/logo.svg"><div id="team">Team FinVibe · HSK Chain Horizon · Track 2: Agent Payments &amp; A2A Settlement (HSP)</div></div><div><div id="caption"></div><div id="limit"></div></div><div id="bottom"></div></body>
 <script>
   window.card = (c) => {
     document.getElementById('caption').textContent = c.caption;
+    document.getElementById('caption').style.fontSize = c.facts ? '76px' : '';
     document.getElementById('limit').textContent = c.limit || '';
     const b = document.getElementById('bottom');
     if (c.facts) { const dl = document.createElement('dl'); for (const [k, v] of c.facts) { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd); } b.replaceChildren(dl); }
-    else { b.id = 'note'; b.textContent = c.note || ''; }
+    else b.textContent = c.note || '';
   };
 </script>
 </html>

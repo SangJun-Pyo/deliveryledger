@@ -15,10 +15,10 @@
       "actions": [{ "at": 1.5, "do": "prompt", "arg": "T5" }, { "at": 4, "do": "next" }, { "at": 5.5, "do": "next" }, { "at": 7.5, "do": "next" }, { "at": 11, "do": "next" }] },
     { "id": "proof", "seconds": 14, "caption": "The buyer proves what the post decrypts to. Without its key, without the seller.", "edges": ["proof"], "chips": ["HSK testnet · tx {T5.proof}", "seller key reveal: {T5.reveal}"],
       "actions": [{ "at": 1, "do": "next" }, { "at": 10, "do": "next" }] },
-    { "id": "verify", "seconds": 19, "caption": "Anyone can re-check: it does not match the commitment.", "edges": ["check"], "chips": ["runs in the browser, reads HSK Chain", "{T5.verdict}"],
-      "actions": [{ "at": 2, "do": "verify" }, { "at": 12, "do": "next" }] },
+    { "id": "verify", "seconds": 20, "caption": "Anyone can re-check: it does not match the commitment.", "edges": ["check"], "chips": ["runs in the browser, reads HSK Chain", "{T5.verdict}"],
+      "actions": [{ "at": 1.5, "do": "verify" }, { "at": 14, "do": "next" }] },
     { "id": "chain", "seconds": 15, "caption": "Every line here is read from the chain.", "edges": ["check"], "chips": ["contract {board}"],
-      "actions": [{ "at": 0, "do": "goto", "arg": "/proof" }, { "at": 4, "do": "scroll", "arg": "420" }, { "at": 8, "do": "scroll", "arg": "520" }, { "at": 11.5, "do": "scroll", "arg": "620" }] }
+      "actions": [{ "at": 0, "do": "goto", "arg": "/proof" }, { "at": 4, "do": "scroll", "arg": "430" }, { "at": 8, "do": "scroll", "arg": "480" }, { "at": 11.5, "do": "scroll", "arg": "480" }] }
   ],
   "end": { "seconds": 10, "caption": "HSP settles the payment. DeliveryLedger shows what was posted, and lets anyone check it.", "limit": "Data quality is not verified, and posting is not reading. The proof code has not been audited externally." }
 }

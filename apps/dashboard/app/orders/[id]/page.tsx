@@ -4,10 +4,12 @@ import type { ReactNode } from 'react';
 import { Explain, VerifyPublicly } from '@/components/client';
 import { VerifyOnchain } from '@/components/verify-onchain';
 import { HSK_RPC, PUBLIC_MODE } from '@/lib/public';
+import { meta } from '@/lib/meta';
 import { Hash, OrderTags, SimulatedTag, VerdictBadge, flagsOf } from '@/components/ui';
 import { getInfo, getOrder, type Row } from '@/lib/api';
 import { GLOSSARY, NA, VERDICTS, amount, sharePct, time, txUrl } from '@/lib/format';
 
+export const metadata = meta('Order', 'One order: commitment before payment, settlement, encrypted delivery, and a verdict that names the fact that was verified.');
 export const dynamic = 'force-dynamic';
 
 interface Step { at: string | null; who: string; title: string; body?: ReactNode }

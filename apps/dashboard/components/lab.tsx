@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { FlowDiagram } from '@/components/brand';
 import { SimulatedTag, VerdictBadge } from '@/components/ui';
 import { VerifyOnchain } from '@/components/verify-onchain';
 import type { PublicCase, Replay } from '@/lib/case';
@@ -47,7 +48,7 @@ function stepsOf(c: PublicCase, scenario: Scenario, o: { explorer: string; rpcUr
     <div className="space-y-2">
       <VerdictBadge verdict={v.verdict} large />
       {g && <p>{g.proven} <span className="text-muted">Not proven: {g.notProven}</span></p>}
-      <p className="text-sm text-muted">Decided by fixed rules, not by AI. Receipts alone (rule version 1) would say: {c.v1 === 'NON_DELIVERY_SUSPECTED' ? 'non-delivery suspected' : c.v1 === 'INSUFFICIENT_EVIDENCE' ? 'insufficient evidence' : c.v1 === 'COMPLETED' ? 'completed' : 'not decided yet'}.</p>
+      <p className="text-muted">Decided by fixed rules, not by AI. Receipts alone (rule version 1) would say: {c.v1 === 'NON_DELIVERY_SUSPECTED' ? 'non-delivery suspected' : c.v1 === 'INSUFFICIENT_EVIDENCE' ? 'insufficient evidence' : c.v1 === 'COMPLETED' ? 'completed' : 'not decided yet'}.</p>
     </div>
   ) : none ? null : 'The rules decide when the records are complete.' });
   return steps;
@@ -61,8 +62,8 @@ function Steps({ steps, shown }: { steps: Step[]; shown: number }) {
       {steps.slice(0, shown).map((s, i) => (
         <li key={s.key} data-step={s.key} ref={i === shown - 1 ? last : undefined} className="card step-in p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-bold">{s.title}</h3>
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE[s.tone]}`}>{s.chip}</span>
+            <h3 className="text-lg font-bold">{s.title}</h3>
+            <span className={`rounded-full px-3 py-0.5 text-sm font-bold ${TONE[s.tone]}`}>{s.chip}</span>
           </div>
           {s.at && <p className="text-sm text-muted tabular-nums">{time(s.at)} KST</p>}
           <div className="mt-1.5">{s.body}</div>
@@ -91,7 +92,7 @@ function ReplayRun({ scenario, replay, explorer, rpcUrl }: { scenario: Scenario;
   }, [shown, steps.length]);
   return (
     <div className="space-y-3" data-run={scenario} data-complete={shown >= steps.length}>
-      <p className="text-sm text-muted">Replay of run <span className="mono">{replay.replay.run}</span>, recorded {time(replay.case.createdAt)} KST. The HSK Chain transactions are real; waiting times are compressed.</p>
+      <p className="text-muted">Replay of run <span className="mono">{replay.replay.run}</span>, recorded {time(replay.case.createdAt)} KST. The HSK Chain transactions are real; waiting times are compressed.</p>
       <Steps steps={steps} shown={shown} />
     </div>
   );
@@ -123,7 +124,7 @@ function LiveRun({ scenario, id, explorer, rpcUrl, board }: { scenario: Scenario
   const steps = run?.case ? stepsOf(run.case, scenario, { explorer, rpcUrl, board, finished: run.state === 'done' }) : [];
   return (
     <div className="space-y-3" data-run={scenario} data-complete={!!over}>
-      <p className="text-sm text-muted">Live run. The payment is SIMULATED; the HSK Chain transactions are being made now.{scenario === 'T2' && ' This one waits for the real deadline, about two minutes.'}</p>
+      <p className="text-muted">Live run. The payment is SIMULATED; the HSK Chain transactions are being made now.{scenario === 'T2' && ' This one waits for the real deadline, about two minutes.'}</p>
       {!run?.case && run?.state !== 'failed' && <p className="card p-5">Asking the seller for terms…</p>}
       <Steps steps={steps} shown={steps.length} />
       {run?.state === 'failed' && <p className="card p-5" role="alert">This run stopped before it finished. Whatever is on chain above is real. Try the replay.</p>}
@@ -142,15 +143,15 @@ function ExplainCard() {
   return (
     <div className="space-y-3">
       <ol className="grid gap-3 sm:grid-cols-2">{items.map(([t, d], i) => <li key={t} className="card p-5"><h3 className="font-bold">{i + 1}. {t}</h3><p className="mt-1">{d}</p></li>)}</ol>
-      <p className="text-sm text-muted">Not shown by this: whether the data is good, whether the buyer used it, or whether something was sent off-chain. The proof code has not been audited externally.</p>
+      <p>Not shown by this: whether the data is good, whether the buyer used it, or whether something was sent off-chain. The proof code has not been audited externally.</p>
     </div>
   );
 }
 
 interface Item { n: number; text: string; node: ReactNode }
 
-export function LabClient({ replays, live, liveBoard, freeText, rpcUrl, explorer }: {
-  replays: Record<string, { replay: Replay; case: PublicCase } | null>; live: boolean; liveBoard: string | null; freeText: boolean; rpcUrl: string; explorer: string;
+export function LabClient({ replays, live, liveBoard, freeText, realPayments, rpcUrl, explorer }: {
+  replays: Record<string, { replay: Replay; case: PublicCase } | null>; live: boolean; liveBoard: string | null; freeText: boolean; realPayments: boolean; rpcUrl: string; explorer: string;
 }) {
   const [items, setItems] = useState<Item[]>([]);
   const [mode, setMode] = useState<'replay' | 'live'>('replay');
@@ -208,9 +209,13 @@ export function LabClient({ replays, live, liveBoard, freeText, rpcUrl, explorer
   }
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <header className={items.length ? 'space-y-3' : 'space-y-3 pt-6 sm:pt-12'}>
+      <div role="note" className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-lg border-2 border-warning bg-surface px-4 py-3 font-semibold">
+        {realPayments ? <><span>Replays: real HSP QA payments</span><span>Live runs: payments simulated</span></> : <><span>HSP QA access pending</span><span>Payments simulated</span></>}
+        <span className="text-accent">HSK Chain records real</span>
+      </div>
+      <header className={items.length ? 'space-y-3' : 'space-y-3 pt-2 sm:pt-6'}>
         <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-5xl">What did your agent actually get?</h1>
-        <p className="max-w-xl text-muted">An agent pays another agent for data. See what the seller committed to, what it posted, and check it yourself.</p>
+        <p className="max-w-xl text-lg">An agent pays another agent for data. See what the seller committed to, what it posted, and check it yourself.</p>
       </header>
       {items.map((i) => (
         <section key={i.n} className="scroll-mt-4 space-y-4">
@@ -220,22 +225,32 @@ export function LabClient({ replays, live, liveBoard, freeText, rpcUrl, explorer
       ))}
       <div ref={end} className="space-y-4">
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
-          <input className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-4 py-3" placeholder="Ask DeliveryLedger…" aria-label="Ask DeliveryLedger" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} />
+          <input className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-4 py-3 placeholder:text-muted" placeholder="Ask DeliveryLedger…" aria-label="Ask DeliveryLedger" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} />
           <button className="btn btn-strong" disabled={busy}>Ask</button>
         </form>
-        {note && <p className="text-sm font-semibold" role="status">{note}</p>}
+        {note && <p className="font-semibold" role="status">{note}</p>}
         <div className="flex flex-col items-start gap-2">
           {PROMPTS.map((p) => (
             <button key={p.text} className={`btn text-left ${p.featured ? 'btn-strong' : ''}`} disabled={busy} onClick={() => void go(p.text, p.run, p.kind)}>{p.text}</button>
           ))}
         </div>
-        <fieldset className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <fieldset className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <legend className="sr-only">Run mode</legend>
           <label className="flex items-center gap-2"><input type="radio" name="mode" checked={mode === 'replay'} onChange={() => setMode('replay')} /> Replay a recorded run</label>
           <label className={`flex items-center gap-2 ${live ? '' : 'text-muted'}`}><input type="radio" name="mode" disabled={!live} checked={mode === 'live'} onChange={() => setMode('live')} /> {live ? 'Live on HSK testnet, simulated payment' : 'Live runs are off'}</label>
         </fieldset>
-        {!freeText && <p className="text-sm text-muted">Free-text parsing is off in this demo. The prompts above work.</p>}
+        {!freeText && <p>Free-text parsing is off in this demo. The prompts above work.</p>}
       </div>
+      {items.length === 0 && (
+        <section aria-label="How it works" className="space-y-6">
+          <div className="card p-4 sm:p-7"><FlowDiagram /></div>
+          <ol className="grid gap-3 sm:grid-cols-2">
+            {[['Commit', 'The seller puts the hash of its exact answer on HSK Chain.'], ['Pay', 'The buyer agent pays through HSP, only with that commitment in place.'], ['Post', 'The seller posts the answer on HSK Chain, encrypted to the buyer.'], ['Prove', 'If it is something else, the buyer proves it. Anyone can check.']].map(([t, d], i) => (
+              <li key={t} className="card flex gap-4 p-5"><span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-lg font-bold text-page">{i + 1}</span><div><h2 className="text-lg font-bold">{t}</h2><p>{d}</p></div></li>
+            ))}
+          </ol>
+        </section>
+      )}
     </div>
   );
 }

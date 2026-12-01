@@ -1,6 +1,8 @@
 import { Empty, Hash, SimulatedTag } from '@/components/ui';
 import { getInfo, ledger, type Row } from '@/lib/api';
+import { meta } from '@/lib/meta';
 
+export const metadata = meta("Sellers", "Exceptions per seller and buyer. One exception is not an accusation; a pattern is a reason to look.", "/sellers");
 export const dynamic = 'force-dynamic';
 
 export default async function Sellers() {

@@ -113,11 +113,12 @@ async function main() {
     if (!up) throw new Error('the dashboard is not reachable');
     await fetch(`${base}/proof`).catch(() => {}); // fills its cache
 
-    const left = await browser.newPage({ viewport: { width: 1152, height: 1080 } });
+    // 640x600 at 1.8: the phone-sized layout, so that the smallest card text is about 26 px in the video.
+    const left = await browser.newPage({ viewport: { width: 640, height: 600 }, deviceScaleFactor: 1.8, colorScheme: 'dark' });
     await left.addInitScript(() => {
       addEventListener('DOMContentLoaded', () => {
         const s = document.createElement('style');
-        s.textContent = 'body{zoom:1.32} ::-webkit-scrollbar{display:none} #vc{position:fixed;z-index:99;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#0f5c4a44;border:3px solid #0f5c4a;pointer-events:none;transition:transform .15s} #vc.down{transform:scale(.6);background:#0f5c4a99}';
+        s.textContent = '::-webkit-scrollbar{display:none} main{padding-bottom:300px!important} ol > li[data-step]{transition:opacity .5s} ol > li[data-step]:not(:last-child){opacity:.45} #vc{position:fixed;z-index:99;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#fbb31555;border:3px solid #fbb315;pointer-events:none;transition:transform .15s} #vc.down{transform:scale(.6);background:#fbb315bb}';
         document.head.append(s);
         const c = document.createElement('div');
         c.id = 'vc';
@@ -131,11 +132,20 @@ async function main() {
     });
     await left.goto(`${base}/lab?pace=manual`);
     await left.waitForLoadState('networkidle');
-    const right = await browser.newPage({ viewport: { width: 768, height: 1080 } });
+    const right = await browser.newPage({ viewport: { width: 768, height: 1080 }, colorScheme: 'dark' });
     await right.goto(`file://${join(root, 'video', 'panel.html').replaceAll('\\', '/')}`);
     await right.evaluate(([n, f]) => (window as any).setup(n, f), [beats.length, variant === 'B' ? 'Payments simulated. DeliveryBoard transactions real, HSK testnet.' : 'HSP QA payments on testnet. DeliveryBoard on HSK testnet.'] as const);
 
-    let mouse = { x: 600, y: 300 };
+    /** Keeps the card that is being talked about in the middle; a tall one starts near the top. */
+    const focus = () => left.evaluate(() => {
+      const cards = [...document.querySelectorAll('li[data-step]')];
+      const el = cards.at(-1);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const top = r.height > innerHeight - 60 ? 20 : (innerHeight - r.height) / 2;
+      scrollBy({ top: r.top - top, behavior: 'smooth' });
+    });
+    let mouse = { x: 330, y: 160 };
     const move = async (x: number, y: number) => {
       const n = 24;
       for (let i = 1; i <= n; i++) { await left.mouse.move(mouse.x + ((x - mouse.x) * i) / n, mouse.y + ((y - mouse.y) * i) / n); await sleep(14); }
@@ -150,19 +160,29 @@ async function main() {
       await left.mouse.down();
       await sleep(120);
       await left.mouse.up();
+      // Out of the way, so that it does not cover the text.
+      await sleep(250);
+      await move(618, 566);
     };
     const act = async (a: Action) => {
-      if (a.do === 'prompt') await clickOn(PROMPT[a.arg!]!);
-      else if (a.do === 'next') await left.evaluate(() => { dispatchEvent(new Event('lab-next')); });
+      if (a.do === 'prompt') {
+        await clickOn(PROMPT[a.arg!]!);
+        await sleep(700);
+        await focus();
+      } else if (a.do === 'next') {
+        await left.evaluate(() => { dispatchEvent(new Event('lab-next')); });
+        await sleep(450);
+        await focus();
+      }
       else if (a.do === 'verify') {
         await clickOn('Verify publicly');
         await left.getByText('Payload hash does not match').waitFor({ timeout: 20_000 });
-        await left.getByText('Payload hash does not match').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+        await left.locator('li[data-step=verify]').last().evaluate((e) => { scrollBy({ top: e.getBoundingClientRect().top - 24, behavior: 'smooth' }); });
       } else if (a.do === 'goto') await left.goto(base + a.arg!);
       else await left.evaluate((y) => scrollBy({ top: y, behavior: 'smooth' }), Number(a.arg));
     };
 
-    await move(620, 520);
+    await move(420, 330);
     // Warm-up, so that both recordings have a first frame before t0.
     const recL = await record(left, join(work, 'left'), 1152, 1080);
     const recR = await record(right, join(work, 'right'), 768, 1080);

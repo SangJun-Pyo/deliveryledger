@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
 import { Empty, SimulatedTag } from '@/components/ui';
 import { short } from '@/lib/format';
 import { EXPLORER } from '@/lib/public';
 import { getProof, type Proof, type ProofContract, type ProofTx } from '@/lib/proof';
+import { meta } from '@/lib/meta';
 
+export const metadata = meta("Proof", "Every line is read from HSK Chain: contracts, commitments, encrypted deliveries and decryption proofs.", "/proof");
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Proof · DeliveryLedger' };
 
 const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC`;
 const Chip = ({ ok, text }: { ok: boolean; text?: string }) => (

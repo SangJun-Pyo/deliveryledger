@@ -25,7 +25,7 @@ services:
   # No keys and no env_file here.
   dashboard:
     build: { context: ., target: dashboard }
-    environment: { LEDGER_URL: "http://lab:4000", LAB_URL: "http://lab:4200", PUBLIC_MODE: "1" }
+    environment: { LEDGER_URL: "http://lab:4000", LAB_URL: "http://lab:4200", PUBLIC_MODE: "1", SITE_URL: "https://${PUBLIC_HOST}" }
     init: true
     restart: unless-stopped
     networks: [front, back]

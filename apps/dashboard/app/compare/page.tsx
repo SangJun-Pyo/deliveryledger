@@ -3,7 +3,9 @@ import type { ReactNode } from 'react';
 import { Empty, Hash, OrderTags, SimulatedTag, VerdictBadge, flagsOf } from '@/components/ui';
 import { getInfo, getOrder, ledger, type Info, type OrderDetail, type Row } from '@/lib/api';
 import { NA, amount, sharePct, time, txUrl } from '@/lib/format';
+import { meta } from '@/lib/meta';
 
+export const metadata = meta("Compare", "The money moved the same way. What was posted on HSK Chain tells the orders apart.", "/compare");
 export const dynamic = 'force-dynamic';
 
 function facts(d: OrderDetail, info: Info) {

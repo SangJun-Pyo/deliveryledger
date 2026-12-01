@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { Empty, OrderTags, SimulatedTag, VerdictBadge, flagsOf } from '@/components/ui';
 import { ledger, type Row } from '@/lib/api';
 import { NA, short, time } from '@/lib/format';
+import { meta } from '@/lib/meta';
 
+export const metadata = meta("Orders", "Agent orders with their verdicts. Each verdict names the fact that was verified, and what was not.", "/");
 export const dynamic = 'force-dynamic';
 
 export default async function Orders() {

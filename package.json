@@ -19,6 +19,7 @@
     "dashboard:build": "corepack pnpm --filter @dl/dashboard build",
     "lab": "tsx scripts/lab.ts",
     "lab:export": "tsx scripts/lab-export.ts",
+    "brand": "tsx scripts/brand.ts",
     "video": "tsx scripts/video.ts",
     "measure": "tsx scripts/measure.ts",
     "report": "tsx scripts/report.ts",

@@ -24,5 +24,6 @@ ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 WORKDIR /app
 COPY --from=dashboard-build /app/apps/dashboard/.next/standalone ./
 COPY --from=dashboard-build /app/apps/dashboard/.next/static ./apps/dashboard/.next/static
+COPY --from=dashboard-build /app/apps/dashboard/public ./apps/dashboard/public
 USER node
 CMD ["node", "apps/dashboard/server.js"]

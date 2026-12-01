@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC`;
 const Chip = ({ ok, text }: { ok: boolean; text?: string }) => (
-  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold"><span aria-hidden className={`inline-flex size-4 items-center justify-center rounded-full text-[10px] font-bold text-white ${ok ? 'bg-good' : 'bg-critical'}`}>{ok ? '✓' : '✕'}</span>{text ?? (ok ? 'success' : 'reverted')}</span>
+  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold"><span aria-hidden className={`inline-flex size-5 items-center justify-center rounded-full text-xs font-bold text-white ${ok ? 'bg-good' : 'bg-critical'}`}>{ok ? '✓' : '✕'}</span>{text ?? (ok ? 'success' : 'reverted')}</span>
 );
 function Line({ t }: { t: ProofTx }) {
   return (

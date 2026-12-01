@@ -3,7 +3,8 @@
 <meta charset="utf-8">
 <style>
   * { box-sizing: border-box; margin: 0; }
-  body { width: 1920px; height: 1080px; background: #101412; color: #eaf0ec; font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; padding: 96px 130px 88px; display: flex; flex-direction: column; justify-content: space-between; border-bottom: 18px solid #6fcfb4; }
+  body { width: 1920px; height: 1080px; background: radial-gradient(1300px 760px at 32% 50%, #6fcfb421, #72b4ea0b 60%, transparent), #101412; color: #eaf0ec; font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; padding: 96px 130px 88px; display: flex; flex-direction: column; justify-content: space-between; position: relative; }
+  body::after { content: ''; position: absolute; inset: auto 0 0; height: 18px; background: linear-gradient(90deg, #6fcfb4, #72b4ea); }
   img { height: 112px; display: block; } #team { font-size: 36px; color: #bcc8c1; margin-top: 18px; }
   #caption { font-size: 92px; line-height: 1.1; font-weight: 750; letter-spacing: -.025em; max-width: 1640px; text-wrap: balance; }
   #limit { font-size: 36px; color: #bcc8c1; margin-top: 30px; max-width: 1640px; }

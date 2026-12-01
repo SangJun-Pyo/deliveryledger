@@ -54,13 +54,13 @@ function stepsOf(c: PublicCase, scenario: Scenario, o: { explorer: string; rpcUr
   return steps;
 }
 
-function Steps({ steps, shown }: { steps: Step[]; shown: number }) {
+function Steps({ steps, shown, active }: { steps: Step[]; shown: number; active: number }) {
   const last = useRef<HTMLLIElement>(null);
   useEffect(() => { if (shown > 1) last.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [shown]);
   return (
     <ol className="space-y-3">
       {steps.slice(0, shown).map((s, i) => (
-        <li key={s.key} data-step={s.key} ref={i === shown - 1 ? last : undefined} className="card step-in p-4 sm:p-5">
+        <li key={s.key} data-step={s.key} ref={i === shown - 1 ? last : undefined} className={`card step-in p-4 sm:p-5 ${i === active ? 'active' : ''}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-lg font-bold">{s.title}</h3>
             <span className={`rounded-full px-3 py-0.5 text-sm font-bold ${TONE[s.tone]}`}>{s.chip}</span>
@@ -93,7 +93,7 @@ function ReplayRun({ scenario, replay, explorer, rpcUrl }: { scenario: Scenario;
   return (
     <div className="space-y-3" data-run={scenario} data-complete={shown >= steps.length}>
       <p className="text-muted">Replay of run <span className="mono">{replay.replay.run}</span>, recorded {time(replay.case.createdAt)} KST. The HSK Chain transactions are real; waiting times are compressed.</p>
-      <Steps steps={steps} shown={shown} />
+      <Steps steps={steps} shown={shown} active={shown < steps.length ? shown - 1 : -1} />
     </div>
   );
 }
@@ -126,7 +126,7 @@ function LiveRun({ scenario, id, explorer, rpcUrl, board }: { scenario: Scenario
     <div className="space-y-3" data-run={scenario} data-complete={!!over}>
       <p className="text-muted">Live run. The payment is SIMULATED; the HSK Chain transactions are being made now.{scenario === 'T2' && ' This one waits for the real deadline, about two minutes.'}</p>
       {!run?.case && run?.state !== 'failed' && <p className="card p-5">Asking the seller for terms…</p>}
-      <Steps steps={steps} shown={steps.length} />
+      <Steps steps={steps} shown={steps.length} active={over ? -1 : steps.findIndex((s) => s.tone === 'wait')} />
       {run?.state === 'failed' && <p className="card p-5" role="alert">This run stopped before it finished. Whatever is on chain above is real. Try the replay.</p>}
       {lost && <p className="card p-5" role="alert">The lab is not reachable just now. This page keeps trying.</p>}
     </div>
@@ -213,7 +213,7 @@ export function LabClient({ replays, live, liveBoard, freeText, realPayments, rp
         {realPayments ? <><span>Replays: real HSP QA payments</span><span>Live runs: payments simulated</span></> : <><span>HSP QA access pending</span><span>Payments simulated</span></>}
         <span className="text-accent">HSK Chain records real</span>
       </div>
-      <header className={items.length ? 'space-y-3' : 'space-y-3 pt-2 sm:pt-6'}>
+      <header className={`hero space-y-3 ${items.length ? '' : 'pt-2 sm:pt-6'}`}>
         <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-5xl">What did your agent actually get?</h1>
         <p className="max-w-xl text-lg">An agent pays another agent for data. See what the seller committed to, what it posted, and check it yourself.</p>
       </header>

@@ -19,7 +19,7 @@ export function VerifyOnchain({ input, onResult }: { input: VerifyInput | null; 
   const r = state.result;
   return (
     <div className="space-y-3">
-      <button className="btn btn-strong" onClick={run} disabled={!opened || state.busy}>{state.busy ? 'Reading the chain…' : 'Verify publicly'}</button>
+      <button className="btn btn-strong solid" onClick={run} disabled={!opened || state.busy}>{state.busy ? 'Reading the chain…' : 'Verify publicly'}</button>
       {!opened && <p className="text-muted">Only the buyer can read this delivery. It is opened for everyone when the buyer proves its decryption or the seller reveals the key.</p>}
       {opened && !r && !state.error && <p className="text-muted">Runs in your browser. It reads the transactions from HSK Chain, not from us, and needs no private key.</p>}
       {state.error && <p className="text-sm" role="alert">{state.error}</p>}

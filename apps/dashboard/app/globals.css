@@ -2,16 +2,17 @@
 
 :root {
   color-scheme: light;
-  --page: #f5f6f3; --surface: #ffffff; --ink: #17201c; --muted: #47534c; --line: #dde2dc; --accent: #0f5c4a;
-  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d; --neutral: #87938c;
+  --page: #f5f6f3; --surface: #ffffff; --ink: #17201c; --muted: #47534c; --line: #dde2dc; --accent: #0f5c4a; --g1: #0f5c4a; --g2: #15577f; --glow: 11%;
+  --good: #0b7d20; --warning: #fbb315; --critical: #c62f30; --neutral: #5a675f;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #101412; --surface: #191e1b; --ink: #eaf0ec; --muted: #bcc8c1; --line: #3a463f; --accent: #6fcfb4;
+    --page: #101412; --surface: #191e1b; --ink: #eaf0ec; --muted: #bcc8c1; --line: #3a463f; --accent: #6fcfb4; --g1: #6fcfb4; --g2: #72b4ea; --glow: 15%;
   }
 }
 @theme inline {
+  --text-xs: 0.83rem;
   --color-page: var(--page); --color-surface: var(--surface); --color-ink: var(--ink); --color-muted: var(--muted); --color-line: var(--line);
   --color-accent: var(--accent); --color-good: var(--good); --color-warning: var(--warning); --color-critical: var(--critical); --color-neutral: var(--neutral);
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -21,7 +22,7 @@ html { font-size: 17px; }
 body { background: var(--page); color: var(--ink); font-family: var(--font-sans); font-size: 1rem; line-height: 1.5; }
 a.link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.mono { font-family: var(--font-mono); font-size: 0.92em; overflow-wrap: anywhere; }
+.mono { font-family: var(--font-mono); font-size: max(0.92em, 14px); overflow-wrap: anywhere; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 table.grid-table { width: 100%; border-collapse: collapse; }
 .grid-table th { text-align: left; font-weight: 600; font-size: 0.9rem; color: var(--muted); padding: 10px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -32,8 +33,14 @@ table.grid-table { width: 100%; border-collapse: collapse; }
 .btn { border: 1px solid var(--line); border-radius: 6px; padding: 8px 16px; background: var(--surface); font-weight: 600; cursor: pointer; }
 .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .btn:disabled { opacity: 0.55; cursor: default; }
-.btn-strong { background: var(--accent); border-color: var(--accent); color: var(--page); }
-.btn-strong:hover:not(:disabled) { color: var(--page); filter: brightness(1.1); }
+.btn-strong { background: linear-gradient(100deg, var(--g1), var(--g2)) border-box; border-color: transparent; color: var(--page); }
+.btn-strong.solid { background: var(--accent); border-color: var(--accent); }
+.btn-strong:hover:not(:disabled) { border-color: transparent; color: var(--page); filter: brightness(1.08); }
+/* Behind the title of the lab only; still, no animation. */
+.hero { position: relative; isolation: isolate; }
+.hero::before { content: ''; position: absolute; z-index: -1; inset: -5rem 0 -3rem; pointer-events: none; background: radial-gradient(closest-side, color-mix(in oklab, var(--g1) var(--glow), transparent), color-mix(in oklab, var(--g2) calc(var(--glow) / 3), transparent) 60%, transparent); }
+/* The step that is happening now: the border only, the surface stays plain. */
+.card.active { border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(100deg, var(--g1), var(--g2)) border-box; }
 @keyframes step-in { from { opacity: 0; transform: translateY(8px); } }
 .step-in { animation: step-in 0.35s ease-out; }
 @media (prefers-reduced-motion: reduce) { .step-in { animation: none; } html { scroll-behavior: auto; } }

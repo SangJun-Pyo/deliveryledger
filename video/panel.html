@@ -13,6 +13,7 @@
   .node .sub { fill: var(--muted); font-size: 24px; font-weight: 400; }
   .edge { opacity: .22; transition: opacity .5s; } .edge.on { opacity: 1; }
   .edge path { stroke: var(--accent); stroke-width: 5; fill: none; marker-end: url(#a); } .edge text { fill: var(--accent); font-size: 28px; font-weight: 700; text-anchor: middle; }
+  .edge[data-e=pay] path, .edge[data-e=settle] path { stroke: #70c2d0; } .edge[data-e=post] path, .edge[data-e=read] path { stroke: #71bbdd; } .edge[data-e=proof] path { stroke: #72b4ea; }
   .edge:not(.on) text { opacity: 0; }
   .edge.bad path { stroke: var(--bad); marker-end: url(#b); stroke-dasharray: 10 8; } .edge.bad text { fill: var(--bad); }
   .edge.only { opacity: 0; } .edge.only.on { opacity: 1; }
@@ -24,7 +25,7 @@
 <body>
   <div id="dots"></div>
   <svg viewBox="0 0 680 430">
-    <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6fcfb4"/></marker><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a70"/></marker></defs>
+    <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a70"/></marker></defs>
     <g class="edge" data-e="pay"><path d="M204 104H244"/><text x="224" y="38">pay</text></g>
     <g class="edge" data-e="settle"><path d="M434 104H474"/><text x="454" y="38">settle</text></g>
     <g class="edge only" data-e="ask"><path d="M102 50C160 2 520 2 572 48"/><text x="340" y="46">ask</text></g>

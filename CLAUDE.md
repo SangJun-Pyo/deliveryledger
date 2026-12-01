@@ -23,6 +23,8 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `pnpm test`, `pnpm typecheck`, `pnpm check:secrets`
 - `pnpm keys:init`: fills empty testnet keys in `.env`, prints addresses only, never replaces a key
 - `pnpm fund:sellers`: 0.01 Sepolia ETH from buyer to each seller; asks first, run by the human only
+- `pnpm env:push`: lists what would go to the server `.env`; sends only with `-- --go` after the human has seen the list; never `UPSTREAM_PRIVATE_KEY`
+- `pnpm e2e`: clicks through the dashboard in Chrome on SIMULATED data
 - `pnpm hsp:check`: real HSP, read-only; saves `data/hsp-tools.json` and `data/chain-config.json`
 - `pnpm pay:once`: one real 1 USD payment, manual approval
 - `pnpm pay:once:mock`: offline, SIMULATED
@@ -66,6 +68,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 ### M2
 - [x] Rules with tests, dashboard, contract tests, batch, compose file; 12/1: both images build on EC2 (Linux), 142 tests and the mock hero pass inside, dashboard pages checked on simulated data
 - [ ] Deploy EvidenceRegistry to HSK testnet (needs OPERATOR_PRIVATE_KEY with gas), set EVIDENCE_REGISTRY_ADDRESS
+- [x] Dashboard buttons click-tested with Playwright (`pnpm e2e`)
 - [ ] Deploy to the EC2 server, rerun hero from its IP
 
 ### M1

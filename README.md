@@ -6,6 +6,8 @@ HSP settles the payment. DeliveryLedger proves what was delivered.
 
 HSK Chain Horizon Hackathon, Seoul. Track 2: Agent Payments & A2A Settlement (HSP). Team `FinVibe`.
 
+> **Status, 1 December 2026: mock only.** The code is complete and has been exercised end to end with an offline mock of HSP. **No real HSP payment has been made and no contract has been deployed yet.** Our access to the HSP QA endpoint is waiting for IP allowlisting. Every mock record is stored with `simulated = 1` and shown as `SIMULATED`. Transaction links and contract addresses are marked TODO until they exist.
+
 ## The problem
 
 HSP proves that a payment was authorized and settled. It does not prove that the purchased service arrived. HSP's merchant docs expose payment states and failure reasons, but no refund or dispute API. When a buyer says "I paid and got nothing", an operator has to piece the story together from seller logs, HSP status, on-chain transfers and buyer logs.
@@ -22,7 +24,7 @@ A deterministic rule engine labels each order, exceptions are aggregated per sel
 
 ## The point of the demo
 
-Forwarding received funds within a minute looks suspicious on-chain. But **fund flow alone cannot tell legitimate resale from non-delivery**. Three orders move money in the same pattern and get three different verdicts:
+Forwarding received funds within a minute looks suspicious on-chain. But **fund flow alone cannot tell legitimate resale from non-delivery**. Three orders move money in the same pattern and are designed to get three different verdicts (so far confirmed on simulated orders only):
 
 | | Money | Buyer's record | Verdict |
 |---|---|---|---|
@@ -35,9 +37,15 @@ T2's fault and T3's reporting gap are switched on for the demo. They are recorde
 ## Live results
 
 <!-- results:start -->
-_No real HSP payments have been recorded yet. Run `pnpm demo:hero`, then `pnpm report`._
+**No real HSP payments have been recorded yet.** Every TODO below is filled by `pnpm report` from real records after `pnpm demo:hero`; nothing here is typed by hand.
 
-EvidenceRegistry: _not deployed yet_
+| Order | HSP payment tx | Attribution verified | Upstream transfer tx | Verdict | Anchor tx (HSK Chain) |
+|---|---|---|---|---|---|
+| T1 | TODO | TODO | TODO | TODO | TODO |
+| T2 | TODO | TODO | TODO | TODO | TODO |
+| T3 | TODO | TODO | TODO | TODO | TODO |
+
+EvidenceRegistry: TODO (not deployed yet)
 <!-- results:end -->
 
 ## Architecture
@@ -111,6 +119,7 @@ Per-call API purchases are instant-pay. Escrow adds latency, cost and the questi
 - A receipt is the buyer's statement. The signature proves who said it and that it was not changed, not that it is true. A dishonest buyer can sign `NOT_DELIVERED`; that is why the outcome is "review". The seller's own delivery record is kept next to it.
 - The buyer, the sellers and the ledger are run by us in this demo. The receipt's signing time is the buyer's claim.
 - Quotes come from a static rate table with jitter (`demo rate table`), not from a market feed.
+- So far everything ran against our own mock of HSP. The `create_order` payload is provisional until we can read the live tool schema.
 - HSP QA payments are on a testnet. Anything not from real HSP is labeled `SIMULATED`, kept out of anchoring, and excluded from the results above.
 - Money flow is observed up to the moment a case is frozen (30 s after the deadline). Later transfers show up live, not in the bundle.
 - Existing KYT tools can take customer-provided context too. We add a signed, per-order delivery record; we do not claim they only see addresses.
@@ -124,6 +133,7 @@ corepack pnpm install
 corepack pnpm hooks:install        # blocks commits that contain keys
 corepack pnpm test
 corepack pnpm test:contracts
+corepack pnpm e2e                  # clicks through the dashboard in Chrome, simulated data
 ```
 
 **Offline, no keys** (everything is labeled `SIMULATED`):
@@ -140,11 +150,12 @@ corepack pnpm hsp:check            # read-only: health, tools, chain config
 corepack pnpm pay:once             # one 1 USD payment, approved by hand
 corepack pnpm build:contracts
 corepack pnpm deploy:registry      # then set EVIDENCE_REGISTRY_ADDRESS
+corepack pnpm fund:sellers         # gas for the sellers, asks before sending
 corepack pnpm demo:hero            # T1, T2, T3; rerunning resumes, never pays twice
 corepack pnpm report               # writes the results table above
 ```
 
-**Server:** set `INGEST_TOKEN` in `.env`, then `docker compose up -d --build` and `docker compose run --rm hero`. Only the dashboard is published.
+**Server:** `corepack pnpm env:push` lists which settings would be copied and sends them only with `-- --go`. The server `.env` has mode 600 and is injected by Compose at run time; it is not part of any image. Then `docker compose up -d --build` and `docker compose run --rm hero`. Only the dashboard is published.
 
 ## AI in this project
 

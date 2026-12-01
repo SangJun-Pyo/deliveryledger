@@ -1,29 +1,50 @@
-# Demo script (about 110 s, limit 3 min)
+# Demo video script (target 105 s, range 90-120 s, limit 3 min)
+
+Status: **written before any real payment.** Record only after the checklist passes. Lines in [brackets] are read from the screen on the day; say what the screen shows.
 
 ## Before recording
 
-- [ ] `pnpm demo:hero` finished with "Real hero run: PASS". No `SIMULATED` label on T1, T2 or T3.
-- [ ] All three orders show an anchor. Open the T2 evidence page once, press **Recompute hash**, see two green checks.
-- [ ] `pnpm report` run and README committed.
-- [ ] Tabs open in this order: terminal, Orders, T1 detail, Compare, T3 detail, Sellers, T2 evidence, explorer (payment tx).
-- [ ] Terminal has no `.env`, keys or tokens on screen. Browser zoom 125%, notifications off.
-- [ ] If the Sellers page includes simulated orders, the label stays visible and is said out loud.
+- [ ] `demo:hero` on real HSP ended with "Real hero run: PASS". No `SIMULATED` label on T1, T2 or T3.
+- [ ] All three orders show an anchor. On T2's evidence page, **Recompute hash** gives two green checks.
+- [ ] `pnpm report` run, README committed.
+- [ ] No `.env`, key, token, server address or SSH prompt on screen: full-screen the browser, crop the address bar, use a terminal with a short prompt.
+- [ ] Browser zoom 125%, notifications off, window 1920x1080.
+- [ ] Approval prompt visible: `APPROVAL_MODE=manual`. A fresh run for the camera makes three more real 1 USD payments.
 
-For the terminal shot, use a fresh run (`pnpm demo:hero --run video`) with `APPROVAL_MODE=manual`, so the approval prompt is visible. It makes three more real payments. Cut the waiting time in the edit and say so if asked.
+Terminal command for shot 2, on the server over `ssh -t` (the prompt needs a terminal):
+`docker compose run --rm hero node_modules/.bin/tsx scripts/run-hero.ts --external --run video`
+
+## Recording order
+
+Record in this order, not in script order: the terminal run has to exist before the pages that show it. Keep each clip 3 s longer than needed.
+
+| Clip | Screen | What to do |
+|---|---|---|
+| A | Terminal | Start the run; capture the request, the parsed line, one approval prompt, "yes", the final ledger summary |
+| B | Orders `/` | Scroll once so T1, T2, T3 are visible |
+| C | T1 detail | From terms to settlement; hover the settlement tx link |
+| D | Compare (menu) | Hold still 5 s, then move the pointer: settlement, forwarded on, receipt, verdict |
+| E | T3 detail | Top of page, then "Buyer reporting switched off (demo-induced)" |
+| F | Sellers (menu) | Hold on the row that is referred to review |
+| G | T2 detail, then "Open the evidence bundle" | Click **Recompute hash**; wait for both checks |
+| H | Explorer | Anchor transaction on HSK Chain (opened from G) |
+| I | Title card | Project name, team FinVibe, Track 2 |
 
 ## Script
 
-| Time | Screen | Say |
+| Time | Clip | Say |
 |---|---|---|
-| 0:00-0:10 | Title, then Orders | "An AI agent paid for FX data. HSP says the payment succeeded. Did it get the data?" |
-| 0:10-0:25 | Terminal: request, approval prompt, settled. Then T1 detail: flow_id, payment status, tx link | "The buyer agent reads a plain request, checks the seller's terms against its budget, and pays through HSP. Here is the flow ID, and here is the settlement on-chain." |
-| 0:25-0:50 | Compare | "Two orders. Both settled. Both sellers forwarded 80 percent within a minute. On-chain they look the same. But the buyer signed a receipt for each. On the left, a valid quote: completed. On the right, three failed attempts: non-delivery suspected. The receipt is the difference. We switched that fault on for the demo, and the ledger says so." |
-| 0:50-1:05 | T3 detail | "Here the money settled too, but the buyer stopped reporting. We do not guess. Insufficient evidence: confirm the receipt first." |
-| 1:05-1:20 | Sellers | "One exception is not an accusation. A pattern is. This seller keeps failing to deliver, so it is referred to human review, which is where AML can pick it up." If simulated rows are included: "Some of these orders are simulated, and labeled." |
-| 1:20-1:35 | T2 evidence, press Recompute hash, then anchor tx | "Every case is frozen as an evidence bundle. My browser recomputes the hash, and it matches the one anchored on HSK Chain." |
-| 1:35-1:45 | Title | "HSP settles the payment. DeliveryLedger proves what was delivered." |
+| 0:00-0:10 | I, B | An AI agent paid for FX data. HSP says the payment succeeded. Did it get the data? |
+| 0:10-0:25 | A, C | The buyer agent reads a plain request, checks the seller's terms against its budget, and pays through HSP. Here is the flow ID, the status, and the transaction. |
+| 0:25-0:50 | D | Two orders. Both settled. Both sellers forwarded [80 percent] within [seconds on screen]. On-chain they look the same. But the buyer signed a receipt for each. On the left, a valid quote: completed. On the right, three failed attempts: non-delivery suspected. The receipt is the difference. We switched that fault on for the demo, and the ledger says so. |
+| 0:50-1:05 | E | Here the money settled too, but the buyer stopped reporting, also on purpose. We do not guess. Insufficient evidence: confirm the receipt first. |
+| 1:05-1:20 | F | One exception is not an accusation. A pattern is a reason to look. This seller keeps failing to deliver, so it is referred to human review. [If simulated rows are included: Some of these orders are simulated, and labeled.] |
+| 1:20-1:38 | G, H | Every case is frozen as an evidence bundle. My browser recomputes the hash, and it matches the one anchored on HSK Chain. |
+| 1:38-1:45 | I | HSP settles the payment. DeliveryLedger shows what was delivered. |
 
-Check the Compare numbers before saying "80 percent within a minute". The page shows the measured share and delay; say what it shows.
+## If real payments are not possible in time
+
+Record the same clips from `pnpm demo:view`, keep every `SIMULATED` label in frame, replace the first line with "This run is simulated; HSP access was not open in time", skip clip H, and drop "it matches the one anchored on HSK Chain". Never present this version as a real run.
 
 ## Likely questions
 

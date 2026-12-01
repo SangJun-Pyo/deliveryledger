@@ -25,7 +25,12 @@ function main() {
     return base ? `[${label}](${base.replace(/\/$/, '')}/tx/${hash})` : `\`${hash}\``;
   };
 
-  let body = '_No real HSP payments have been recorded yet. Run `pnpm demo:hero`, then `pnpm report`._';
+  const TODO_ROW = (name: string) => `| ${name} | TODO | TODO | TODO | TODO | TODO |`;
+  let body = [
+    '**No real HSP payments have been recorded yet.** Every TODO below is filled by `pnpm report` from real records after `pnpm demo:hero`; nothing here is typed by hand.', '',
+    '| Order | HSP payment tx | Attribution verified | Upstream transfer tx | Verdict | Anchor tx (HSK Chain) |',
+    '|---|---|---|---|---|---|', TODO_ROW('T1'), TODO_ROW('T2'), TODO_ROW('T3'),
+  ].join('\n');
   if (existsSync(dbFile)) {
     const db = new Database(dbFile, { readonly: true });
     const rows = db.prepare(
@@ -52,7 +57,7 @@ function main() {
     db.close();
   }
   const anchorChain = env.ANCHOR_CHAIN === 'hsk-mainnet' ? 'HSK mainnet (177)' : 'HSK testnet (133)';
-  body += `\n\nEvidenceRegistry: ${env.EVIDENCE_REGISTRY_ADDRESS ? `\`${env.EVIDENCE_REGISTRY_ADDRESS}\` on ${anchorChain}` : '_not deployed yet_'}`;
+  body += `\n\nEvidenceRegistry: ${env.EVIDENCE_REGISTRY_ADDRESS ? `\`${env.EVIDENCE_REGISTRY_ADDRESS}\` on ${anchorChain}` : 'TODO (not deployed yet)'}`;
 
   if (values.print) return console.log(body);
   const file = join(root, 'README.md');

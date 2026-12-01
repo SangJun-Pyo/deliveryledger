@@ -87,7 +87,7 @@ async function main() {
       console.log(`${h.name} seller reveal: HTTP ${res.status} ${JSON.stringify(await res.json())}`);
     }
     // Deadlines pass, the watcher waits for confirmations, then cases are frozen and anchored.
-    for (const until = Date.now() + (c.mock && !boardReal ? 15_000 : 300_000); Date.now() < until; await sleep(c.mock && !boardReal ? 200 : 5000)) {
+    for (const until = Date.now() + (c.mock && !boardReal ? 15_000 : c.mock ? 300_000 : 720_000); Date.now() < until; await sleep(c.mock && !boardReal ? 200 : 5000)) {
       await ledger?.tick();
       const all = await Promise.all([...flows].map(async ([name, id]) => ({ name, d: await fetchOrder(id) })));
       const info = (await (await fetch(new URL('/info', ledgerUrl))).json()) as { anchorChainId: number | null };

@@ -37,7 +37,7 @@ const envSchema = z.object({
   DELIVERY_BOARD_ADDRESS: address.optional(),
   RULE_VERSION: z.enum(['1', '2', '3']).default('3').transform(Number),
   REVEAL_WINDOW_SEC: z.coerce.number().int().positive().default(300),
-  PAYMENT_WINDOW_SEC: z.coerce.number().int().positive().default(120),
+  PAYMENT_WINDOW_SEC: z.coerce.number().int().positive().optional(),
   PUBLIC_URL: z.url().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default('claude-opus-5-5'),

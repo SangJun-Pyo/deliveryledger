@@ -21,7 +21,7 @@ Decide on 12/3 morning. Never mix: no clip of one version goes into the other. W
 - [ ] No `.env`, key, token, server address or SSH prompt on screen: browser full screen, address bar cropped, short terminal prompt.
 - [ ] Browser zoom 125%, notifications off, window 1920x1080, dashboard from `pnpm dashboard:build` (no dev badge).
 - [ ] `pnpm report` and `pnpm measure` run and committed, so README and video show the same transactions.
-- [ ] Wait 4 minutes after the T5 run: then the case is frozen and the page is quiet.
+- [ ] Wait after the T5 run until the case is frozen: 8 minutes on real HSP, 4 minutes with simulated payments.
 - [ ] "Verify publicly" clicked once as a rehearsal, page reloaded.
 - [ ] The T5 order is the newest mismatch in the dashboard that is shown.
 

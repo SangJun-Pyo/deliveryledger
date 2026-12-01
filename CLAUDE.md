@@ -64,6 +64,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - v3 is the default; v1 and v2 stay for comparison. Malformed postings (no valid proof of knowledge of R) count as publicly opened mismatches, and the buyer never makes a DLEQ proof for them (it could open another delivery).
 - v2 refines addendum §4 so that "proven" stays true: deadline = max(deliverBy, settlement + SLA) + grace; absence counts only up to the last board block read; complaints signed before the delivery (15 s clock tolerance) are ignored; the reveal window runs from the receipt's arrival; a revealed key that does not fit the ciphertext is no reveal.
 - The v2 payload has no flowId/termsHash (it is committed before the order exists); the order binding is the seller-signed on-chain commitment, and termsHash covers the commitment.
+- Payment window (commitment to payment): 300 s on real HSP, 120 s simulated, unless `PAYMENT_WINDOW_SEC` is set. The hero waits up to 12 min for anchors on real HSP.
 - The seller delivers when it sees the settlement itself, never because the buyer asks. It reveals only voluntarily while the ledger records a dispute.
 - Board rows carry their own `simulated` label: a SIMULATED payment can have a real board transaction.
 - Simulated cases are frozen but never anchored. A receipt with a bad signature counts as no receipt.

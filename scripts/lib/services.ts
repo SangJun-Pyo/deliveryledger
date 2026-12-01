@@ -46,6 +46,8 @@ export async function createContext(opts: { mock: boolean; dataDir?: string }): 
   // Simulated payments with real board transactions: the payment stays SIMULATED, the identities are the real ones.
   const realBoard = v2 && !offline;
   if (mock && realBoard) console.log('*** Payments are SIMULATED. DeliveryBoard transactions are REAL (HSK testnet). ***');
+  // Real payments are approved by hand, twice, and settle slowly.
+  env.PAYMENT_WINDOW_SEC ??= mock ? 120 : 300;
   if (offline) Object.assign(env, { PAYMENT_WINDOW_SEC: 4, REVEAL_WINDOW_SEC: 5 });
   const keyOf = (k: KeyName) => (mock && !realBoard ? generatePrivateKey() : requireKey(k));
   const account = (k: KeyName) => privateKeyToAccount(keyOf(k));

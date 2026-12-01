@@ -25,7 +25,7 @@ export function VerifyOnchain({ input, onResult }: { input: VerifyInput | null; 
       {state.error && <p className="text-sm" role="alert">{state.error}</p>}
       {r && (
         <div className="space-y-2" aria-live="polite">
-          {r.lines.map((l) => <p key={l.text} className="flex items-start gap-2"><span aria-hidden className={`mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${l.ok ? 'bg-good' : 'bg-critical'}`}>{l.ok ? '✓' : '✕'}</span>{l.text}</p>)}
+          {r.lines.map((l) => <p key={l.text} className="flex items-start gap-2"><span aria-hidden className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${l.ok ? 'bg-good' : 'bg-critical'}`}>{l.ok ? '✓' : '✕'}</span>{l.text}</p>)}
           {r.payload !== null && <pre className="mono max-h-56 overflow-auto rounded border border-line p-3 whitespace-pre-wrap">{JSON.stringify(r.payload, null, 2)}</pre>}
         </div>
       )}

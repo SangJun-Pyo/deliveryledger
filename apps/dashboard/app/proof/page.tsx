@@ -13,10 +13,10 @@ const Chip = ({ ok, text }: { ok: boolean; text?: string }) => (
 );
 function Line({ t }: { t: ProofTx }) {
   return (
-    <li className="grid gap-x-5 gap-y-1 px-5 py-3 sm:grid-cols-[1fr_9rem_auto] sm:items-center">
+    <li className="grid gap-x-5 gap-y-1 px-5 py-3 lg:grid-cols-[1fr_11rem_auto] lg:items-center">
       <div className="min-w-0"><div className="font-semibold">{t.title}</div><div className="text-sm text-muted">{t.label}, from <span className="mono">{short(t.from, 8, 4)}</span></div></div>
       <a className="link mono" href={`${EXPLORER}/tx/${t.hash}`} target="_blank" rel="noreferrer">{short(t.hash, 8, 6)}</a>
-      <div className="sm:text-right"><Chip ok={t.ok} /><div className="text-sm text-muted tabular-nums">block {t.block}, {utc(t.time)}</div></div>
+      <div className="lg:text-right"><Chip ok={t.ok} /><div className="text-sm text-muted tabular-nums">block {t.block}, {utc(t.time)}</div></div>
     </li>
   );
 }

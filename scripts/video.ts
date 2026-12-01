@@ -182,7 +182,7 @@ async function main() {
       else await left.evaluate((y) => scrollBy({ top: y, behavior: 'smooth' }), Number(a.arg));
     };
 
-    await move(420, 330);
+    await move(600, 430);
     // Warm-up, so that both recordings have a first frame before t0.
     const recL = await record(left, join(work, 'left'), 1152, 1080);
     const recR = await record(right, join(work, 'right'), 768, 1080);

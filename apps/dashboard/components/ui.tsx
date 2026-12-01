@@ -15,11 +15,11 @@ export function VerdictBadge({ verdict, large = false }: { verdict: string | nul
 }
 
 export function Tag({ children, title }: { children: ReactNode; title?: string }) {
-  return <span title={title} className="inline-block whitespace-nowrap rounded border border-line px-1.5 py-px text-xs font-semibold text-muted">{children}</span>;
+  return <span title={title} className="inline-block whitespace-nowrap rounded border border-line px-1.5 py-px text-sm font-semibold text-muted">{children}</span>;
 }
 
 export function SimulatedTag({ on }: { on: unknown }) {
-  return on ? <span className="inline-block whitespace-nowrap rounded border-2 border-dashed border-ink px-1.5 py-px text-xs font-bold">SIMULATED</span> : null;
+  return on ? <span className="inline-block whitespace-nowrap rounded border-2 border-dashed border-ink px-1.5 py-px text-sm font-bold">SIMULATED</span> : null;
 }
 
 export function OrderTags({ order, flags }: { order: Record<string, any>; flags: string[] }) {

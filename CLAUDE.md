@@ -21,10 +21,11 @@ Prefix with `corepack` if pnpm is not on PATH.
 
 - `pnpm install`, then `pnpm hooks:install`
 - `pnpm test`, `pnpm typecheck`, `pnpm check:secrets`
+- `pnpm keys:init`: fills empty testnet keys in `.env`, prints addresses only, never replaces a key
 - `pnpm hsp:check`: real HSP, read-only; saves `data/hsp-tools.json` and `data/chain-config.json`
 - `pnpm pay:once`: one real 1 USD payment, manual approval
 - `pnpm pay:once:mock`: offline, SIMULATED
-- `pnpm demo:hero`: T1/T2/T3 on real HSP; rerun resumes, `-- --run NAME` starts a new set
+- `pnpm demo:hero`: T1/T2/T3 on real HSP (SIMULATED, in `data/mock/<time>`, when `.env` has `HSP_MODE=mock`); rerun resumes, `-- --run NAME` starts a new set
 - `pnpm demo:hero:mock`: offline, SIMULATED, in `data/mock/<time>`
 - `pnpm demo:hero:mock --keep` + `pnpm dashboard:dev`: look at the UI offline
 - `pnpm demo:batch --real N --sim N` (per seller; stop `serve` first)
@@ -47,8 +48,8 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `POST /ingest/buyer-event` carries approvals, signature, attempts and the REPORTING_OFF marker; with reporting off only that marker is sent.
 - `X-Demo-Fault` goes on `/quotes/terms`, so the induced fault is recorded with the order.
 - Payment state comes only from the ledger's own HSP query; seller/buyer claims just trigger one. Real transfers come only from chain logs; a seller claim only links them.
-- Heartbeats are stored at arrival time. First valid receipt wins.
-- `transfers.simulated`, `receipts.terms_match`, `receipts.body_json` and table `meta` are added to the §6 model.
+- Heartbeats are stored at arrival time and count only for orders with the same `simulated` label. First valid receipt wins.
+- `simulated` on every data table (anchors are always real), `receipts.terms_match`, `receipts.body_json` and table `meta` are added to the §6 model.
 - `INGEST_TOKEN` protects ingest and is mandatory when the ledger binds beyond 127.0.0.1.
 
 - A case is frozen and anchored only 30 s after its deadline, so the bundle contains the money flow. Frozen bundles never change; a later receipt only changes the live verdict.
@@ -64,10 +65,10 @@ Prefix with `corepack` if pnpm is not on PATH.
 ### M2
 - [x] Rules with tests, dashboard, contract tests, batch, compose file (image build untested: no Docker daemon)
 - [ ] Deploy EvidenceRegistry to HSK testnet (needs OPERATOR_PRIVATE_KEY with gas), set EVIDENCE_REGISTRY_ADDRESS
-- [ ] Deploy to Lightsail, rerun hero from its IP
+- [ ] Deploy to the EC2 server, rerun hero from its IP
 
 ### M1
-- [x] Seller, buyer, ledger, `demo:hero`; verified with the mock only
+- [x] Seller, buyer, ledger, `demo:hero`; verified with the mock only (12/1: full timings, all rows `simulated`)
 - [ ] `pnpm demo:hero` on real HSP: payment tx hashes, transfers, attempts, receipts (T3 without)
 
 ### M0
@@ -76,8 +77,12 @@ Prefix with `corepack` if pnpm is not on PATH.
 - [ ] Buyer wallet funded (human)
 - [ ] `pnpm pay:once` reaches payment-safe/finalized with attribution_verified=true
 
+## Server and HSP access
+- 인프라 정보는 `docs/INFRA.local.md` 참고 (gitignored; never put addresses, hosts or key paths in tracked files).
+- **HSP allowlist 요청함 (12/1 19:30 KST), 승인 대기.** Until the human confirms approval, do not contact HSP from any machine. Local `.env` is on `HSP_MODE=mock` meanwhile.
+
 ## Open items
-- [ ] IP allowlist confirmed (local + Lightsail)
+- [ ] IP allowlist approval (local PC + EC2); then set `HSP_MODE=mcp`, run `hsp:check` once, and only then `claude mcp add`
 - [ ] Network/token and payment_protocol returned by `get_chain_config`
 - [ ] `create_order` live schema: `buildCartMandate` in `packages/hsp/src/cart.ts` is PROVISIONAL (method_data.data names, amount.value type, whether terms can be embedded)
 - [ ] Whether the live `pay_to` / EIP-712 recipient is the seller wallet (checks currently require it)

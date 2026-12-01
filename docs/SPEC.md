@@ -86,7 +86,7 @@ Run the same seller code under **3 seller identities** (separate wallets + names
 ## 4. HSP integration (from official "HSP Agentic Payment — Setup and Execution Guide", rev. 2026-10-30)
 
 ### 4.1 Prerequisites (human, not agent)
-- Egress IP of each machine that calls MCP must be on HSP QA allowlist (local dev IP + Lightsail static IP). Contact: HSP organizers, via the hackathon channel. **If not confirmed, pause; do not hammer the endpoint.**
+- Egress IP of each machine that calls MCP must be on HSP QA allowlist (local dev IP + EC2 static IP). Contact: HSP organizers, via the hackathon channel. **If not confirmed, pause; do not hammer the endpoint.**
 - Human funds payer wallet with the exact token returned by `get_chain_config`, and completes any Permit2 approval manually if `payment_protocol == permit2`.
 - Test USDC: Circle faucet, Ethereum Sepolia USDC `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`. Gas: Sepolia ETH; HSK testnet gas from HSKChain faucet. **Network actually used = whatever `get_chain_config` returns.**
 - App Key / App Secret are managed server-side by HSP. We do not configure them.
@@ -318,8 +318,8 @@ SELLER_URL=http://localhost:4100
 - [ ] Dashboard: orders, detail timeline, compare T1 vs T2, sellers, evidence
 - [ ] EvidenceRegistry tests + deploy to HSK testnet; anchoring live for terminal verdicts
 - [ ] `pnpm demo:batch` for seller aggregation
-- [ ] Docker compose; deploy to Lightsail; rerun hero orders from Lightsail IP
-- Acceptance: from a fresh browser, the Lightsail URL shows T1/T2/T3 with correct verdicts and anchor tx links
+- [ ] Docker compose; deploy to AWS EC2; rerun hero orders from EC2 IP
+- Acceptance: from a fresh browser, the EC2 URL shows T1/T2/T3 with correct verdicts and anchor tx links
 
 **M3 — 12/3 by 12:00**
 - [ ] README (English): problem, architecture diagram, HSP flow, how verdicts work, honest limitations, run instructions, contract addresses, tx links, roadmap (escrow hook, more sellers, AML escalation)
@@ -328,7 +328,7 @@ SELLER_URL=http://localhost:4100
 
 **Cut list if behind (in order):** LLM case summary → batch runner real payments (use fewer + label) → compare view (use two tabs) → mainnet anchoring (testnet only). **Never cut:** real HSP for T1/T2/T3, signed receipts, verdict engine tests.
 
-**Post-selection (12/4–12/5):** deploy EvidenceRegistry to HSK mainnet, re-anchor hero cases, rehearse live run from Lightsail.
+**Post-selection (12/4–12/5):** deploy EvidenceRegistry to HSK mainnet, re-anchor hero cases, rehearse live run from EC2.
 
 ---
 
@@ -352,7 +352,7 @@ SELLER_URL=http://localhost:4100
 - Don't retry a blocked (non-allowlisted) endpoint in a loop; fail fast with a clear message.
 
 ## 13. Open items (track in CLAUDE.md)
-- [ ] IP allowlist confirmation (local + Lightsail)
+- [ ] IP allowlist confirmation (local + EC2)
 - [ ] Which network/token `get_chain_config` returns; `payment_protocol` (eip3009 vs permit2)
 - [ ] Whether `cart_mandate.contents` schema has a field for item description/metadata to embed terms
 - [ ] Minimum order amount accepted by HSP QA (start with 1 USD per guide example; try lower later)

@@ -38,7 +38,7 @@ services:
     <<: *service
     profiles: ["demo"]
     restart: "no"
-    command: ["node_modules/.bin/tsx", "scripts/run-hero.ts", "--external", "--run", "lightsail"]
+    command: ["node_modules/.bin/tsx", "scripts/run-hero.ts", "--external", "--run", "ec2"]
     environment: { LEDGER_URL: "http://ledger:4000", SELLER_URL: "http://seller:4100" }
     stdin_open: true
     tty: true

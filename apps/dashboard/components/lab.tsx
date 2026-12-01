@@ -78,6 +78,11 @@ function ReplayRun({ scenario, replay, explorer, rpcUrl }: { scenario: Scenario;
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return setShown(steps.length);
     if (shown >= steps.length) return;
+    if (new URLSearchParams(location.search).get('pace') === 'manual') { // used by the video script
+      const next = () => setShown((n) => n + 1);
+      addEventListener('lab-next', next, { once: true });
+      return () => removeEventListener('lab-next', next);
+    }
     // True order and gaps, compressed: a gap of minutes still takes about two seconds.
     const [a, b] = [steps[shown - 1]!.at, steps[shown]!.at];
     const gap = a && b ? Math.abs(Date.parse(b) - Date.parse(a)) : 1500;

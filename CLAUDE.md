@@ -36,6 +36,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `pnpm demo:hero:mock --keep` + `pnpm dashboard:dev`: look at the UI offline
 - `pnpm demo:batch --real N --sim N` (per seller; stop `serve` first)
 - `pnpm test:contracts`, `pnpm build:contracts`, `pnpm deploy:registry [--mainnet]`, `pnpm deploy:board`
+- `pnpm video -- --variant A|B [--base URL]`: `video/out/*.mp4` and `captions.srt` from a replay; A refuses simulated payments
 - `docker compose up -d --build`: public site (caddy, dashboard, lab). Real HSP: `docker compose --profile hsp up -d ledger seller`, `docker compose run --rm hero`; `docker compose stop lab` first (same operator wallet)
 - `DL_DATA_DIR=data/lab HSP_MODE=mock pnpm lab`: backend of /lab; `pnpm lab:export`: replay file from the newest recorded run (`apps/dashboard/replays`, generated)
 - `pnpm measure`: `docs/COST_LATENCY.md` and the README cost block from chain receipts; never edit by hand
@@ -77,6 +78,8 @@ Prefix with `corepack` if pnpm is not on PATH.
 - [x] 12/1: EvidenceRegistry `0xdbf8a80d6216707c4955696a1b40ad8e33950211` and DeliveryBoard `0x8f502F99b032bd8d74b002AEE4c64FEcE307348B` (with buyer proofs; the first one, `0x78a4A277e844769F3676D5bd6d6E892697bC1144`, is retired) on HSK testnet
 - [x] Addendum A code; addendum B1 (rules v3), B3 (`pnpm measure`), B2 (buyer proof); 245 tests x3 on Linux
 - [x] 12/1: T1-T5 v3 on the new board, real board transactions, payments SIMULATED; T5 re-verified from chain logs
+- [x] 12/1: addendum C: /lab, /proof at `deliveryledger.markovgames.com` (PUBLIC_HOST), live T5 from the public page, variant B video
+- [ ] After real T1/T5: `pnpm lab:export -- --run <dir>`, redeploy, `pnpm video -- --variant A`
 - [ ] B4: not started, waits for a real HSP payment
 - [x] 12/1: T1-T5 with real board transactions, payments SIMULATED (README board block)
 - [x] `demo:batch --sim`: SIMULATED orders next to real ones use an in-memory board of their own; events never cross labels. With `HSP_MODE=mock` only `--mock` is allowed (no gas for batches)

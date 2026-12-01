@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<style>
+  :root { --bg: #12201b; --ink: #eef4f0; --muted: #93a69d; --line: #33473f; --accent: #6fcfb4; --bad: #ff7a70; --warn: #fbb315; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 768px; height: 1080px; background: var(--bg); color: var(--ink); font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; padding: 56px 52px; display: flex; flex-direction: column; overflow: hidden; }
+  #dots { display: flex; gap: 12px; }
+  #dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--line); transition: background .4s; }
+  #dots i.past { background: var(--muted); } #dots i.on { background: var(--accent); }
+  svg { width: 664px; height: 470px; margin: 34px 0 20px; }
+  .node rect { fill: #1b2d26; stroke: var(--line); stroke-width: 2; } .node text { fill: var(--ink); font-size: 25px; font-weight: 650; text-anchor: middle; }
+  .node .sub { fill: var(--muted); font-size: 18px; font-weight: 400; }
+  .edge { opacity: .16; transition: opacity .5s; } .edge.on { opacity: 1; }
+  .edge path { stroke: var(--accent); stroke-width: 4; fill: none; marker-end: url(#a); } .edge text { fill: var(--accent); font-size: 20px; font-weight: 650; text-anchor: middle; }
+  .edge:not(.on) text { opacity: 0; }
+  .edge.bad path { stroke: var(--bad); marker-end: url(#b); stroke-dasharray: 10 8; } .edge.bad text { fill: var(--bad); }
+  .edge.only { opacity: 0; } .edge.only.on { opacity: 1; }
+  #fade { transition: opacity .5s; flex: 1; display: flex; flex-direction: column; gap: 30px; } #fade.out { opacity: 0; }
+  #caption { font-size: 45px; line-height: 1.22; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+  #chips { display: flex; flex-wrap: wrap; gap: 12px; } #chips span { border: 2px solid var(--line); border-radius: 999px; padding: 8px 18px; font-size: 22px; font-weight: 600; } #chips .sim { border: 3px dashed var(--warn); color: var(--warn); border-radius: 8px; }
+  #foot { color: var(--muted); font-size: 20px; }
+</style>
+<body>
+  <div id="dots"></div>
+  <svg viewBox="0 0 664 470">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6fcfb4"/></marker><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a70"/></marker></defs>
+    <g class="edge" data-e="pay"><path d="M196 96H246"/><text x="222" y="76">pay</text></g>
+    <g class="edge" data-e="settle"><path d="M418 96H466"/><text x="442" y="76">settle</text></g>
+    <g class="edge" data-e="ask"><path d="M100 48C140 8 520 8 560 46"/><text x="330" y="40">ask</text></g>
+    <g class="edge" data-e="commit"><path d="M510 146L420 338"/><text x="402" y="226">commit</text></g>
+    <g class="edge" data-e="post"><path d="M580 146L500 338"/><text x="606" y="252">post</text></g>
+    <g class="edge bad only" data-e="badpost"><path d="M580 146L500 338"/><text x="592" y="252">other data</text></g>
+    <g class="edge bad only" data-e="nopost"><path d="M580 146L500 338"/><text x="592" y="252">nothing</text></g>
+    <g class="edge" data-e="read"><path d="M262 338L164 150"/><text x="268" y="226">read</text></g>
+    <g class="edge only" data-e="proof"><path d="M92 146L188 338"/><text x="94" y="252">proof</text></g>
+    <g class="edge only" data-e="check"><path d="M332 462V432"/><text x="400" y="460"></text></g>
+    <g class="node"><rect x="8" y="46" width="184" height="98" rx="14"/><text x="100" y="92">Buyer agent</text><text class="sub" x="100" y="120">signs, checks</text></g>
+    <g class="node"><rect x="250" y="46" width="164" height="98" rx="14"/><text x="332" y="92">HSP</text><text class="sub" x="332" y="120">settles payment</text></g>
+    <g class="node"><rect x="470" y="46" width="186" height="98" rx="14"/><text x="563" y="92">Seller</text><text class="sub" x="563" y="120">sells data</text></g>
+    <g class="node"><rect x="132" y="342" width="430" height="88" rx="14"/><text x="347" y="382">DeliveryBoard on HSK Chain</text><text class="sub" x="347" y="410">public, anyone can read and re-check</text></g>
+  </svg>
+  <div id="fade"><div id="caption"></div><div id="chips"></div></div>
+  <div id="foot"></div>
+</body>
+<script>
+  const $ = (id) => document.getElementById(id);
+  window.setup = (n, foot) => { $('dots').innerHTML = '<i></i>'.repeat(n); $('foot').textContent = foot; };
+  window.beat = (i, b) => {
+    [...$('dots').children].forEach((d, k) => { d.className = k < i ? 'past' : k === i ? 'on' : ''; });
+    document.querySelectorAll('.edge').forEach((e) => e.classList.toggle('on', b.edges.includes(e.dataset.e)));
+    $('fade').classList.add('out');
+    setTimeout(() => {
+      $('caption').textContent = b.caption;
+      $('caption').style.fontSize = b.caption.length > 70 ? '36px' : '';
+      $('chips').replaceChildren(...b.chips.map((c) => { const s = document.createElement('span'); s.textContent = c; if (c.startsWith('SIMULATED')) s.className = 'sim'; return s; }));
+      $('fade').classList.remove('out');
+    }, i === 0 ? 0 : 500);
+  };
+</script>
+</html>

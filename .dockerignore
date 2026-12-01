@@ -3,9 +3,14 @@
 .env.*
 !.env.example
 data
+video/out
+video/work
 **/node_modules
 **/.next
 contracts/out
 contracts/cache
 **/*.local.md
 **/*.pem
+
+video/out/
+video/work/

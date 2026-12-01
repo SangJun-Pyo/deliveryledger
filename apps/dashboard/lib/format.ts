@@ -29,7 +29,7 @@ export const GLOSSARY: Record<string, { proven: string; notProven: string }> = {
   POSTED_ONCHAIN_DISPUTED: { proven: 'A ciphertext was posted, and the buyer signed a complaint afterwards. Nobody has opened it publicly.', notProven: 'Who is right. Nothing follows automatically.' },
   COMMITTED_PAYLOAD_VERIFIED: { proven: 'The posted ciphertext opens to a payload that matches the commitment made before payment and fits the terms.', notProven: 'That the buyer agent read it, or that the data is good.' },
   COMMITTED_PAYLOAD_MISMATCH: { proven: 'What was posted is not the committed payload, or does not fit the terms.', notProven: 'Why.' },
-  COMPLETED: { proven: 'Delivered according to the buyer, who signed that it matches. Under rule version 3 it was also posted on-chain.', notProven: 'That the data is good.' },
+  COMPLETED: { proven: 'The buyer signed that the delivery matches. Under rule version 3 it was also posted on-chain by the deadline.', notProven: 'That the data is good.' },
   NO_COMMITMENT: { proven: 'No matching commitment was on-chain before the payment settled.', notProven: 'Whether anything was delivered.' },
   INSUFFICIENT_EVIDENCE: { proven: 'The records do not decide the case.', notProven: 'Delivery or non-delivery.' },
   NON_DELIVERY_SUSPECTED: { proven: 'The buyer recorded no valid delivery.', notProven: 'That the buyer is right.' },

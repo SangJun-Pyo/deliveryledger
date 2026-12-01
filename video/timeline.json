@@ -1,0 +1,24 @@
+{
+  "title": { "seconds": 9, "caption": "An agent paid for data. HSP says paid. Did it get the data?" },
+  "beats": [
+    { "id": "ask", "seconds": 9, "caption": "Ask for an FX quote in plain words.", "edges": ["ask"], "chips": ["{label}"],
+      "actions": [{ "at": 2.5, "do": "prompt", "arg": "T1" }] },
+    { "id": "commit", "seconds": 14, "caption": "Before payment, the seller commits to the exact answer on HSK Chain.", "edges": ["commit"], "chips": ["HSK testnet · tx {T1.commit}", "{T1.before} s before the payment settled"],
+      "actions": [{ "at": 2, "do": "next" }] },
+    { "id": "pay", "seconds": 12, "caption": "The buyer pays through HSP.", "captionB": "The buyer pays through HSP. HSP QA access pending: payment simulated; HSK Chain records are real.", "edges": ["pay", "settle"], "chips": ["{T1.payment}"],
+      "actions": [{ "at": 1.5, "do": "next" }] },
+    { "id": "post", "seconds": 15, "caption": "After payment, the answer is posted, encrypted to the buyer.", "edges": ["post", "read"], "chips": ["HSK testnet · tx {T1.delivery}", "{T1.verdict}"],
+      "actions": [{ "at": 1, "do": "next" }, { "at": 5, "do": "next" }, { "at": 9, "do": "next" }] },
+    { "id": "t2", "seconds": 15, "caption": "No post by the deadline: provable from the chain alone.", "edges": ["commit", "pay", "nopost"], "chips": ["{T2.verdict}", "fault switched on for the demo"],
+      "actions": [{ "at": 1.5, "do": "prompt", "arg": "T2" }, { "at": 4.5, "do": "next" }, { "at": 5.5, "do": "next" }, { "at": 6.5, "do": "next" }, { "at": 9, "do": "next" }] },
+    { "id": "t5", "seconds": 16, "caption": "Now a seller posts something else.", "edges": ["commit", "pay", "badpost"], "chips": ["HSK testnet · tx {T5.delivery}", "fault switched on for the demo"],
+      "actions": [{ "at": 1.5, "do": "prompt", "arg": "T5" }, { "at": 4, "do": "next" }, { "at": 5.5, "do": "next" }, { "at": 7.5, "do": "next" }, { "at": 11, "do": "next" }] },
+    { "id": "proof", "seconds": 14, "caption": "The buyer proves what the post decrypts to. Without its key, without the seller.", "edges": ["proof"], "chips": ["HSK testnet · tx {T5.proof}", "seller key reveal: {T5.reveal}"],
+      "actions": [{ "at": 1, "do": "next" }, { "at": 10, "do": "next" }] },
+    { "id": "verify", "seconds": 19, "caption": "Anyone can re-check: it does not match the commitment.", "edges": ["check"], "chips": ["runs in the browser, reads HSK Chain", "{T5.verdict}"],
+      "actions": [{ "at": 2, "do": "verify" }, { "at": 12, "do": "next" }] },
+    { "id": "chain", "seconds": 15, "caption": "Every line here is read from the chain.", "edges": ["check"], "chips": ["contract {board}"],
+      "actions": [{ "at": 0, "do": "goto", "arg": "/proof" }, { "at": 4, "do": "scroll", "arg": "420" }, { "at": 8, "do": "scroll", "arg": "520" }, { "at": 11.5, "do": "scroll", "arg": "620" }] }
+  ],
+  "end": { "seconds": 10, "caption": "HSP settles the payment. DeliveryLedger shows what was posted, and lets anyone check it.", "limit": "Data quality is not verified, and posting is not reading. The proof code has not been audited externally." }
+}

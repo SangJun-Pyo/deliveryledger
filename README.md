@@ -6,6 +6,8 @@ HSP settles the payment. DeliveryLedger shows what was posted, and lets anyone c
 
 HSK Chain Horizon Hackathon, Seoul. Track 2: Agent Payments & A2A Settlement (HSP). Team `FinVibe`. DoraHacks build: https://dorahacks.io/build/52826
 
+**[Live demo](https://deliveryledger.markovgames.com/lab)** (replays, or a live run with a simulated payment and real HSK testnet transactions) and **[Proof](https://deliveryledger.markovgames.com/proof)** (every line read from the chain).
+
 > **Status, 1 December 2026: payments are simulated, the delivery witness is real.** **No real HSP payment has been made yet**: our access to the HSP QA endpoint is waiting for IP allowlisting, so payments run against our own offline mock, are stored with `simulated = 1` and shown as `SIMULATED`. `EvidenceRegistry` and `DeliveryBoard` are deployed on HSK Chain testnet, and the `DeliveryBoard` transactions below are real. No case is anchored yet, because simulated cases never are.
 
 ## The problem
@@ -293,6 +295,8 @@ corepack pnpm measure              # writes cost and latency from chain receipts
 **Simulated payments, real DeliveryBoard.** With `HSP_MODE=mock` and `DELIVERY_BOARD_ADDRESS` set, `corepack pnpm demo:hero` runs T1 to T5 on HSK testnet without contacting HSP (the operator needs a little HSK).
 
 **Server:** `corepack pnpm env:push` lists which settings would be copied and sends them only with `-- --go`. The server `.env` has mode 600 and is injected by Compose at run time; it is not part of any image. Then `docker compose up -d --build` starts the public site: Caddy (HTTPS, an allowlist of paths, no access log), the dashboard (no keys) and the lab. Ledger ingest, relay and seller are on an internal network that Caddy cannot reach. Real HSP services: `docker compose --profile hsp up -d ledger seller`, then `docker compose run --rm hero`.
+
+**Video:** `corepack pnpm video -- --variant B` renders the captioned demo from a recorded run (needs Chrome and ffmpeg). Hashes and verdicts come from the run; variant A refuses simulated payments.
 
 ## AI in this project
 

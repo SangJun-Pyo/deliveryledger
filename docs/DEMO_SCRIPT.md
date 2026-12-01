@@ -1,5 +1,7 @@
 # Demo video script, rule version 3
 
+> The submitted video is rendered by `pnpm video -- --variant A|B` (captions only, `video/timeline.json`). This script is for a spoken or hand-recorded version and for questions.
+
 Target 105 s, range 90-120 s, limit 3 min. **T5 is the protagonist; clicking "Verify publicly" is the center of the video.**
 
 - **Version A: real HSP.** Use it only if T1 and T5 were paid on real HSP.

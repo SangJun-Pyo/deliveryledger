@@ -29,7 +29,7 @@ Chat-first entry point for judges.
 
 ## C3. Public hosting on the EC2 server
 - Caddy reverse proxy in compose: exposes **only** dashboard routes (`/`, `/lab`, `/proof`, `/orders/*`, `/compare`, `/sellers`, `/cases/*/evidence`, verifier assets) and a narrow `POST /api/lab/run` + `GET /api/lab/run/:id` (rate-limited). Ledger ingest, relay, seller and admin endpoints stay on the internal network.
-- HTTPS: default host `<server-ip-with-dashes>.sslip.io` (Caddy auto TLS). If the human provides a custom subdomain later, switch `PUBLIC_HOST` only.
+- HTTPS: host `deliveryledger.markovgames.com` (decided 12/1; Caddy auto TLS). Until its DNS record exists, a temporary host is used; switch `PUBLIC_HOST` only.
 - Security headers, no directory listing, request size limit. Logs without IPs of visitors beyond what Caddy needs.
 - Do **not** put the public URL on chain (PUBLIC_URL stays empty for anchors).
 - After deploy: open `/lab`, `/proof` from outside (curl from local + a phone check by the human), run one live T5 in lab.

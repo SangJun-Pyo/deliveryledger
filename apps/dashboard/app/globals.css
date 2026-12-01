@@ -2,13 +2,13 @@
 
 :root {
   color-scheme: light;
-  --page: #f5f6f3; --surface: #ffffff; --ink: #17201c; --muted: #47534c; --line: #dde2dc; --accent: #0f5c4a; --g1: #0f5c4a; --g2: #15577f; --glow: 11%;
+  --page: #f5f6f3; --surface: #ffffff; --ink: #17201c; --muted: #47534c; --line: #dde2dc; --accent: #0f5c4a; --g1: #0f5c4a; --g2: #15577f; --glow: 11%; --bg1: #0f5c4a17; --bg2: #15577f17;
   --good: #0b7d20; --warning: #fbb315; --critical: #c62f30; --neutral: #5a675f;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #101412; --surface: #191e1b; --ink: #eaf0ec; --muted: #bcc8c1; --line: #3a463f; --accent: #6fcfb4; --g1: #6fcfb4; --g2: #72b4ea; --glow: 15%;
+    --page: #101412; --surface: #191e1b; --ink: #eaf0ec; --muted: #bcc8c1; --line: #3a463f; --accent: #6fcfb4; --g1: #6fcfb4; --g2: #72b4ea; --glow: 15%; --bg1: #6fcfb41a; --bg2: #2f6fb32b;
   }
 }
 @theme inline {
@@ -19,7 +19,10 @@
   --font-mono: 'Cascadia Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 html { font-size: 17px; }
-body { background: var(--page); color: var(--ink); font-family: var(--font-sans); font-size: 1rem; line-height: 1.5; }
+html { background: var(--page); }
+/* Fixed and still. Cards, header and footer are opaque, so their text never sits on it. */
+body::before { content: ''; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: radial-gradient(70vmax 60vmax at 0 0, var(--bg1), transparent 70%), radial-gradient(75vmax 65vmax at 100% 100%, var(--bg2), transparent 70%); }
+body { color: var(--ink); font-family: var(--font-sans); font-size: 1rem; line-height: 1.5; }
 a.link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mono { font-family: var(--font-mono); font-size: max(0.92em, 14px); overflow-wrap: anywhere; }
@@ -31,8 +34,13 @@ table.grid-table { width: 100%; border-collapse: collapse; }
 .grid-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
 .num { text-align: right !important; font-variant-numeric: tabular-nums; }
 .btn { border: 1px solid var(--line); border-radius: 6px; padding: 8px 16px; background: var(--surface); font-weight: 600; cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.6em; transition: transform 100ms ease-out, filter 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, background-color 150ms ease-out; }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(0.985); filter: brightness(0.93); }
+.btn[aria-busy='true'] { cursor: progress; opacity: 1; }
+.btn[aria-busy='true']::before { content: ''; flex: none; width: 1em; height: 1em; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 700ms linear infinite; }
+@keyframes spin { to { rotate: 1turn; } }
 .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-.btn:disabled { opacity: 0.55; cursor: default; }
+.btn:disabled:not([aria-busy='true']) { opacity: 0.55; cursor: not-allowed; }
 .btn-strong { background: linear-gradient(100deg, var(--g1), var(--g2)) border-box; border-color: transparent; color: var(--page); }
 .btn-strong.solid { background: var(--accent); border-color: var(--accent); }
 .btn-strong:hover:not(:disabled) { border-color: transparent; color: var(--page); filter: brightness(1.08); }
@@ -41,9 +49,29 @@ table.grid-table { width: 100%; border-collapse: collapse; }
 .hero::before { content: ''; position: absolute; z-index: -1; inset: -5rem 0 -3rem; pointer-events: none; background: radial-gradient(closest-side, color-mix(in oklab, var(--g1) var(--glow), transparent), color-mix(in oklab, var(--g2) calc(var(--glow) / 3), transparent) 60%, transparent); }
 /* The step that is happening now: the border only, the surface stays plain. */
 .card.active { border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(100deg, var(--g1), var(--g2)) border-box; }
-@keyframes step-in { from { opacity: 0; transform: translateY(8px); } }
-.step-in { animation: step-in 0.35s ease-out; }
-@media (prefers-reduced-motion: reduce) { .step-in { animation: none; } html { scroll-behavior: auto; } }
+/* All durations are fixed, so that a recording looks the same every time. */
+@keyframes step-in { from { opacity: 0; transform: translateY(10px); } }
+.step-in { animation: step-in 200ms ease-out; }
+.step { scroll-margin: 5rem 0 6rem; }
+/* A step that has not happened yet keeps its final size. */
+.step[data-pending] > * { visibility: hidden; }
+.step[data-pending] { position: relative; background: color-mix(in oklab, var(--surface) 45%, var(--page)); }
+.step[data-pending]::before, .skeleton::before { content: ''; position: absolute; inset: 1.35rem 1.25rem auto; height: 0.9rem; width: min(40%, 16rem); border-radius: 4px; background: var(--line); }
+.step[data-pending]::after, .skeleton::after { content: ''; position: absolute; inset: 3.6rem 1.25rem auto; height: 0.7rem; width: 68%; border-radius: 4px; background: var(--line); opacity: 0.6; }
+.skeleton { position: relative; min-height: 7.4rem; background: color-mix(in oklab, var(--surface) 45%, var(--page)); }
+.nav-link { transition: background-color 150ms ease-out, color 150ms ease-out; }
+.nav-link:active { transform: translateY(1px); }
+.nav-pending { display: inline-block; width: 0.5em; height: 0.5em; margin-left: 0.45em; border-radius: 50%; background: currentColor; opacity: 0; transition: opacity 120ms; }
+.nav-pending.on { opacity: 1; }
+::view-transition-old(.page) { animation: 120ms ease-in both fade-out; }
+::view-transition-new(.page) { animation: 180ms ease-out 60ms both fade-in; }
+::view-transition-group(.page) { animation-duration: 1ms; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation: none !important; }
+}
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; }
 dl.facts dt { color: var(--muted); }
 dl.facts dd { min-width: 0; overflow-wrap: anywhere; }

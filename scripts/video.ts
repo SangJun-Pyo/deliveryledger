@@ -118,7 +118,7 @@ async function main() {
     await left.addInitScript(() => {
       addEventListener('DOMContentLoaded', () => {
         const s = document.createElement('style');
-        s.textContent = '::-webkit-scrollbar{display:none} main{padding-bottom:300px!important} ol > li[data-step]{transition:opacity .5s} ol > li[data-step]:not(:last-child){opacity:.45} #vc{position:fixed;z-index:99;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#fbb31555;border:3px solid #fbb315;pointer-events:none;transition:transform .15s} #vc.down{transform:scale(.6);background:#fbb315bb}';
+        s.textContent = '::-webkit-scrollbar{display:none} main{padding-bottom:300px!important} ol > li[data-step]{transition:opacity .5s} ol > li[data-step]:not([data-current]){opacity:.45} #vc{position:fixed;z-index:99;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#fbb31555;border:3px solid #fbb315;pointer-events:none;transition:transform .15s} #vc.down{transform:scale(.6);background:#fbb315bb}';
         document.head.append(s);
         const c = document.createElement('div');
         c.id = 'vc';
@@ -138,7 +138,7 @@ async function main() {
 
     /** Keeps the card that is being talked about in the middle; a tall one starts near the top. */
     const focus = () => left.evaluate(() => {
-      const cards = [...document.querySelectorAll('li[data-step]')];
+      const cards = [...document.querySelectorAll('li[data-step][data-current]')];
       const el = cards.at(-1);
       if (!el) return;
       const r = el.getBoundingClientRect();

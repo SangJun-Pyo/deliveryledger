@@ -54,13 +54,15 @@ function stepsOf(c: PublicCase, scenario: Scenario, o: { explorer: string; rpcUr
   return steps;
 }
 
+const smooth = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+
 function Steps({ steps, shown, active }: { steps: Step[]; shown: number; active: number }) {
   const last = useRef<HTMLLIElement>(null);
-  useEffect(() => { if (shown > 1) last.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [shown]);
+  useEffect(() => { if (shown > 1) last.current?.scrollIntoView({ behavior: smooth(), block: 'nearest' }); }, [shown]);
   return (
     <ol className="space-y-3">
-      {steps.slice(0, shown).map((s, i) => (
-        <li key={s.key} data-step={s.key} ref={i === shown - 1 ? last : undefined} className={`card step-in p-4 sm:p-5 ${i === active ? 'active' : ''}`}>
+      {steps.map((s, i) => { const pending = i >= shown; return (
+        <li key={s.key} data-step={s.key} data-pending={pending || undefined} data-current={i === shown - 1 || undefined} aria-hidden={pending || undefined} inert={pending} ref={i === shown - 1 ? last : undefined} className={`card step p-4 sm:p-5 ${pending ? '' : 'step-in'} ${i === active ? 'active' : ''}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-lg font-bold">{s.title}</h3>
             <span className={`rounded-full px-3 py-0.5 text-sm font-bold ${TONE[s.tone]}`}>{s.chip}</span>
@@ -68,7 +70,7 @@ function Steps({ steps, shown, active }: { steps: Step[]; shown: number; active:
           {s.at && <p className="text-sm text-muted tabular-nums">{time(s.at)} KST</p>}
           <div className="mt-1.5">{s.body}</div>
         </li>
-      ))}
+      ); })}
     </ol>
   );
 }
@@ -125,7 +127,9 @@ function LiveRun({ scenario, id, explorer, rpcUrl, board }: { scenario: Scenario
   return (
     <div className="space-y-3" data-run={scenario} data-complete={!!over}>
       <p className="text-muted">Live run. The payment is SIMULATED; the HSK Chain transactions are being made now.{scenario === 'T2' && ' This one waits for the real deadline, about two minutes.'}</p>
-      {!run?.case && run?.state !== 'failed' && <p className="card p-5">Asking the seller for terms…</p>}
+      {!run?.case && run?.state !== 'failed' && (
+        <div className="space-y-3" role="status"><p className="font-semibold">Asking the seller for terms…</p>{Array.from({ length: { T1: 6, T2: 5, T5: 8 }[scenario] }, (_x, i) => <div key={i} aria-hidden className="card skeleton" />)}</div>
+      )}
       <Steps steps={steps} shown={steps.length} active={over ? -1 : steps.findIndex((s) => s.tone === 'wait')} />
       {run?.state === 'failed' && <p className="card p-5" role="alert">This run stopped before it finished. Whatever is on chain above is real. Try the replay.</p>}
       {lost && <p className="card p-5" role="alert">The lab is not reachable just now. This page keeps trying.</p>}
@@ -158,11 +162,12 @@ export function LabClient({ replays, live, liveBoard, freeText, realPayments, rp
   const [text, setText] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pressed, setPressed] = useState<string | null>(null);
   const n = useRef(0);
   const end = useRef<HTMLDivElement>(null);
   const add = (t: string, node: ReactNode) => {
     setItems((x) => [...x.slice(-5), { n: ++n.current, text: t, node }]);
-    setTimeout(() => end.current?.previousElementSibling?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    setTimeout(() => end.current?.previousElementSibling?.scrollIntoView({ behavior: smooth(), block: 'start' }), 50);
   };
   const post = async (body: object) => {
     const res = await fetch('/api/lab/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -172,18 +177,29 @@ export function LabClient({ replays, live, liveBoard, freeText, realPayments, rp
   };
   async function go(t: string, run?: Scenario, kind?: string) {
     setNote(null);
+    setPressed(t);
+    setBusy(true);
+    try {
+      await run2(t, run, kind);
+    } finally {
+      setPressed(null);
+      setBusy(false);
+    }
+  }
+  async function run2(t: string, run?: Scenario, kind?: string) {
+    // Long enough to see that the press was taken; fixed, so that recordings repeat.
+    if (mode !== 'live' || !run) await new Promise((done) => setTimeout(done, 300));
     if (kind === 'explain') return add(t, <ExplainCard />);
     if (kind === 'proof') return add(t, <p className="card p-5">Contracts, commitments, posts, proofs and anchors, read from the chain: <Link className="link font-semibold" href="/proof">open the proof page</Link>.</p>);
     if (!run) return;
     if (mode === 'live') {
-      setBusy(true);
       try {
         const { id } = await post({ scenario: run });
         add(t, <LiveRun scenario={run} id={id!} explorer={explorer} rpcUrl={rpcUrl} board={liveBoard!} />);
       } catch (e) {
         setNote(e instanceof Error ? e.message : 'The live run could not start.');
       }
-      return setBusy(false);
+      return;
     }
     const r = replays[run];
     add(t, r ? <ReplayRun scenario={run} replay={r} explorer={explorer} rpcUrl={rpcUrl} /> : <p className="card p-5">No recorded run for this yet.</p>);
@@ -196,9 +212,9 @@ export function LabClient({ replays, live, liveBoard, freeText, realPayments, rp
     if (exact) return go(exact.text, exact.run, exact.kind);
     if (!freeText) return setNote('Free-text parsing is off in this demo. Pick one of the prompts.');
     setBusy(true);
+    setPressed('ask');
     try {
       const { parsed } = await post({ text: t });
-      setBusy(false);
       if (parsed === 'explain' || parsed === 'proof') return go(t, undefined, parsed);
       if (parsed === 'T1' || parsed === 'T2' || parsed === 'T5') return go(t, parsed);
       setNote('That is not something this lab can run. Pick one of the prompts.');
@@ -206,6 +222,7 @@ export function LabClient({ replays, live, liveBoard, freeText, realPayments, rp
       setNote(e instanceof Error ? e.message : 'Free-text parsing is unavailable.');
     }
     setBusy(false);
+    setPressed(null);
   }
   return (
     <div className="mx-auto max-w-3xl space-y-8">
@@ -226,12 +243,12 @@ export function LabClient({ replays, live, liveBoard, freeText, realPayments, rp
       <div ref={end} className="space-y-4">
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
           <input className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-4 py-3 placeholder:text-muted" placeholder="Ask DeliveryLedger…" aria-label="Ask DeliveryLedger" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} />
-          <button className="btn btn-strong" disabled={busy}>Ask</button>
+          <button className="btn btn-strong" disabled={busy} aria-busy={pressed === 'ask'}>Ask</button>
         </form>
         {note && <p className="font-semibold" role="status">{note}</p>}
         <div className="flex flex-col items-start gap-2">
           {PROMPTS.map((p) => (
-            <button key={p.text} className={`btn text-left ${p.featured ? 'btn-strong' : ''}`} disabled={busy} onClick={() => void go(p.text, p.run, p.kind)}>{p.text}</button>
+            <button key={p.text} className={`btn text-left ${p.featured ? 'btn-strong' : ''}`} disabled={busy} aria-busy={pressed === p.text} onClick={() => void go(p.text, p.run, p.kind)}>{p.text}</button>
           ))}
         </div>
         <fieldset className="flex flex-wrap items-center gap-x-5 gap-y-2">

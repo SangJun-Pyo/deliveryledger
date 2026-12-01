@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AutoRefresh, Nav } from '@/components/client';
 import { Footer, Logo } from '@/components/brand';
+import { PageFade } from '@/components/page-fade';
 import { meta } from '@/lib/meta';
 import './globals.css';
 
@@ -19,7 +20,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <Nav />
           </div>
         </header>
-        <main className="mx-auto max-w-7xl px-5 py-8">{children}</main>
+        <main className="mx-auto min-h-[70vh] max-w-7xl px-5 py-8"><PageFade><div>{children}</div></PageFade></main>
         <Footer />
         <AutoRefresh />
       </body>

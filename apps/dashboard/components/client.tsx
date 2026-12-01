@@ -1,9 +1,14 @@
 'use client';
 import canonicalize from 'canonicalize';
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { keccak256, stringToBytes } from 'viem';
+
+function Pending() {
+  const { pending } = useLinkStatus();
+  return <span aria-hidden className={`nav-pending ${pending ? 'on' : ''}`} />;
+}
 
 export function Nav() {
   const path = usePathname();
@@ -11,7 +16,7 @@ export function Nav() {
     <nav className="flex flex-wrap gap-1 font-semibold">
       {[['/lab', 'Lab'], ['/proof', 'Proof'], ['/', 'Orders'], ['/compare', 'Compare'], ['/sellers', 'Sellers']].map(([href, label]) => {
         const on = href === '/' ? path === '/' || path.startsWith('/orders') || path.startsWith('/evidence') : path.startsWith(href!);
-        return <Link key={href} href={href!} aria-current={on ? 'page' : undefined} className={`rounded px-3 py-1.5 ${on ? 'bg-ink text-page' : 'text-muted hover:text-ink'}`}>{label}</Link>;
+        return <Link key={href} href={href!} aria-current={on ? 'page' : undefined} className={`nav-link relative rounded px-3 py-1.5 ${on ? 'bg-ink text-page' : 'text-muted hover:bg-line hover:text-ink'}`}>{label}<span className="absolute right-0.5 top-0.5 leading-none"><Pending /></span></Link>;
       })}
     </nav>
   );
@@ -69,7 +74,7 @@ export function VerifyPublicly({ id, revealed }: { id: string; revealed: boolean
   );
   return (
     <div className="space-y-3">
-      <button className="btn" onClick={run} disabled={!revealed || state.busy}>{state.busy ? 'Verifying…' : 'Verify publicly'}</button>
+      <button className="btn" onClick={run} disabled={!revealed || state.busy} aria-busy={state.busy}>{state.busy ? 'Verifying…' : 'Verify publicly'}</button>
       {!revealed && <p className="text-sm text-muted">The content is readable by the buyer only. Anyone can verify it once the buyer proves its decryption or the seller reveals the key.</p>}
       {state.error && <p className="text-sm">{state.error}</p>}
       {c && (
@@ -102,7 +107,7 @@ export function Explain({ id, available }: { id: string; available: boolean }) {
   };
   return (
     <div className="space-y-3">
-      <button className="btn" onClick={run} disabled={!available || state.busy}>{state.busy ? 'Explaining…' : 'Explain case'}</button>
+      <button className="btn" onClick={run} disabled={!available || state.busy} aria-busy={state.busy}>{state.busy ? 'Explaining…' : 'Explain case'}</button>
       {!available && <p className="text-sm text-muted">AI explanation is not configured on this ledger.</p>}
       {state.error && <p className="text-sm">{state.error}</p>}
       {state.text && (

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { useId } from 'react';
 
 export const GITHUB_URL = 'https://github.com/SangJun-Pyo/deliveryledger';
@@ -27,7 +28,7 @@ export function Footer() {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-7">
         <div className="space-y-1"><Logo /><p>HSP settles the payment. DeliveryLedger shows what was posted, and lets anyone check it.</p></div>
         <nav aria-label="Project links" className="flex flex-wrap gap-x-6 gap-y-2 font-semibold">
-          {links.map(([label, href]) => <a key={label} className="link" href={href} {...(href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>{label}</a>)}
+          {links.map(([label, href]) => (href.startsWith('http') ? <a key={label} className="link" href={href} target="_blank" rel="noreferrer">{label}</a> : <Link key={label} className="link" href={href}>{label}</Link>))}
           {VIDEO_URL ? <a className="link" href={VIDEO_URL} target="_blank" rel="noreferrer">Video</a> : <span className="text-muted">Video: coming soon</span>}
         </nav>
       </div>

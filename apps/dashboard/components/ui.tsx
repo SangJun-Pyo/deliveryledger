@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Term } from '@/components/term';
 import { NA, VERDICTS, explain, short } from '@/lib/format';
 
 const DOT = { good: 'bg-good text-white', critical: 'bg-critical text-white', warning: 'bg-warning text-black', neutral: 'bg-neutral text-white' };
@@ -7,7 +8,7 @@ export function VerdictBadge({ verdict, large = false }: { verdict: string | nul
   const v = VERDICTS[verdict ?? ''];
   if (!v) return <span className="text-muted">{NA}</span>;
   return (
-    <span className={`inline-flex items-center gap-2 whitespace-nowrap font-semibold ${large ? 'text-xl' : ''}`} title={explain(verdict!)}>
+    <span className={`inline-flex items-center gap-2 font-semibold ${large ? 'text-xl' : ''}`} title={explain(verdict!)}>
       <span aria-hidden className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold ${DOT[v.tone]} ${large ? 'size-7 text-base' : 'size-5 text-xs'}`}>{v.icon}</span>
       {v.label}
     </span>
@@ -19,14 +20,14 @@ export function Tag({ children, title }: { children: ReactNode; title?: string }
 }
 
 export function SimulatedTag({ on }: { on: unknown }) {
-  return on ? <span className="inline-block whitespace-nowrap rounded border-2 border-dashed border-ink px-1.5 py-px text-sm font-bold">SIMULATED</span> : null;
+  return on ? <Term name="SIMULATED" className="inline-block cursor-help whitespace-nowrap rounded border-2 border-dashed border-ink px-1.5 py-px text-sm font-bold" /> : null;
 }
 
 export function OrderTags({ order, flags }: { order: Record<string, any>; flags: string[] }) {
   return (
     <span className="inline-flex flex-wrap gap-1.5">
       <SimulatedTag on={order.simulated} />
-      {flags.includes('RAPID_OUTFLOW') && <Tag title="Context only. Never a verdict by itself.">Rapid outflow</Tag>}
+      {flags.includes('RAPID_OUTFLOW') && <Tag><Term name="rapid outflow">Rapid outflow</Term></Tag>}
       {order.induced_fault && <Tag title="This fault was switched on for the demo">demo-induced fault: {order.induced_fault}</Tag>}
       {!!order.induced_reporting_off && <Tag title="Buyer reporting was switched off for the demo">demo-induced reporting gap</Tag>}
       {!!order.induced_false_claim && <Tag title="The buyer was told to deny a delivery for the demo">demo-induced false claim</Tag>}

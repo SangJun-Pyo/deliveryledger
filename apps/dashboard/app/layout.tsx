@@ -16,7 +16,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <body>
         <header className="border-b border-line bg-surface">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-2 px-5 py-3">
-            <Link href="/lab" aria-label="DeliveryLedger, open the lab"><Logo /></Link>
+            <Link href="/" aria-label="DeliveryLedger, how it works"><Logo /></Link>
             <Nav />
           </div>
         </header>

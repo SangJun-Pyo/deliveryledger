@@ -3,6 +3,7 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Page } from 'playwright-core';
 
@@ -107,15 +108,15 @@ async function main() {
     const click = (role: 'button' | 'link', name: string) => page.getByRole(role, { name, exact: true }).click();
 
     await check('navigation: Orders -> Compare shows T1 and T2 with different verdicts', async () => {
-      await open('/');
-      await click('link', 'Compare');
+      await open('/orders');
+      await page.getByRole('navigation').first().getByRole('link', { name: 'Compare', exact: true }).click();
       await page.waitForURL('**/compare');
       await see('The money moved the same way. The verdicts differ, and the delivery record is why.');
       const row = async (label: string) => (await page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: label, exact: true }) }).getByRole('cell').allInnerTexts()).map((s) => s.replace(/\s+/g, ' '));
       const verdicts = await row('Decided by rules');
       assert(verdicts[0]?.includes('Completed') && verdicts[1]?.includes('Not posted by deadline'), `verdict cells: ${verdicts.join(' | ')}`);
       const receipts = await row('Signed receipt');
-      assert(receipts[0]?.startsWith('DELIVERED') && receipts[1]?.startsWith('NOT_DELIVERED'), `receipt cells: ${receipts.join(' | ')}`);
+      assert(receipts[0]?.startsWith('Buyer said: delivered') && receipts[1]?.startsWith('Buyer said: not delivered'), `receipt cells: ${receipts.join(' | ')}`);
       await page.getByText('Money movement (SIMULATED): the same', { exact: true }).waitFor();
       const board = await row('Delivery on chain');
       assert(board[0] === 'SIMULATED' && board[1] === 'none by the deadline', `board cells: ${board.join(' | ')}`);
@@ -149,7 +150,31 @@ async function main() {
       await click('link', 'Sellers');
       await page.waitForURL('**/sellers');
       await click('link', 'Orders');
-      await page.waitForURL(`${base}/`);
+      await page.waitForURL(`${base}/orders`);
+      await see('Buyer said: not what was promised');
+    });
+    await check('how it works: the root tells the story, steps and scenarios work, links come from the recorded run', async () => {
+      await open('/');
+      await see('HSP proves the payment. Nobody proves the delivery.');
+      const box = page.locator('#flow-box');
+      const replay = JSON.parse(readFileSync(join(c.root, 'apps/dashboard/replays', readdirSync(join(c.root, 'apps/dashboard/replays')).filter((f) => f.endsWith('.json')).sort().at(-1)!), 'utf8')) as { cases: Record<string, any> };
+      for (const [label, name, steps, verdict] of [['Normal (T1)', 'T1', 5, 'Completed'], ['Never posts (T2)', 'T2', 4, 'Not posted by deadline'], ['Wrong data (T5)', 'T5', 7, 'Committed payload mismatch']] as const) {
+        await box.getByRole('radio', { name: label }).click();
+        assert(await box.getAttribute('data-steps') === String(steps), `${name}: ${await box.getAttribute('data-steps')} steps`);
+        const known = JSON.stringify(replay.cases[name]);
+        for (let i = 1; i < steps; i++) {
+          await box.getByRole('button', { name: 'Next', exact: true }).click();
+          for (const h of await box.locator('a[href*="/tx/"]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href.split('/tx/')[1]!))) assert(known.includes(h), `${name}: link not in the recorded run`);
+        }
+        assert(await box.getByRole('button', { name: 'Next', exact: true }).isDisabled(), 'Next goes past the end');
+        assert((await box.innerText()).includes(verdict), `${name}: outcome`);
+      }
+      await box.getByRole('radio', { name: 'Normal (T1)' }).click();
+      await box.getByRole('button', { name: 'Play' }).click();
+      await page.waitForFunction(() => document.querySelector('#flow-box')?.getAttribute('data-at') === '2');
+      await box.getByRole('button', { name: 'Pause' }).click();
+      await page.getByRole('button', { name: 'ciphertext' }).first().hover();
+      await page.getByRole('tooltip').waitFor();
     });
     await check('explain: click shows the text with the AI label; the model got simulated data only', async () => {
       await open(`/orders/${t2}`);

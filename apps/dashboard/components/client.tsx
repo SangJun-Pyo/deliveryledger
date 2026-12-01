@@ -14,8 +14,8 @@ export function Nav() {
   const path = usePathname();
   return (
     <nav className="flex flex-wrap gap-1 font-semibold">
-      {[['/lab', 'Lab'], ['/proof', 'Proof'], ['/', 'Orders'], ['/compare', 'Compare'], ['/sellers', 'Sellers']].map(([href, label]) => {
-        const on = href === '/' ? path === '/' || path.startsWith('/orders') || path.startsWith('/evidence') : path.startsWith(href!);
+      {[['/', 'How it works'], ['/lab', 'Lab'], ['/compare', 'Compare'], ['/proof', 'Proof'], ['/orders', 'Orders'], ['/sellers', 'Sellers']].map(([href, label]) => {
+        const on = href === '/' ? path === '/' : path.startsWith(href!) || (href === '/orders' && path.startsWith('/evidence'));
         return <Link key={href} href={href!} aria-current={on ? 'page' : undefined} className={`nav-link relative rounded px-3 py-1.5 ${on ? 'bg-ink text-page' : 'text-muted hover:bg-line hover:text-ink'}`}>{label}<span className="absolute right-0.5 top-0.5 leading-none"><Pending /></span></Link>;
       })}
     </nav>

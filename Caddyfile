@@ -27,7 +27,7 @@
 
 	@pages {
 		method GET HEAD
-		path / /lab /proof /compare /sellers /orders/* /cases/*/evidence /_next/static/* /favicon.ico /favicon-32.png /apple-touch-icon.png /og.png
+		path / /lab /proof /compare /sellers /orders /orders/* /cases/*/evidence /_next/static/* /favicon.ico /favicon-32.png /apple-touch-icon.png /og.png
 	}
 	@run {
 		method POST

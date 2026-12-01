@@ -2,13 +2,13 @@
 
 :root {
   color-scheme: light;
-  --page: #f5f6f3; --surface: #ffffff; --ink: #17201c; --muted: #47534c; --line: #dde2dc; --accent: #0f5c4a; --g1: #0f5c4a; --g2: #15577f; --glow: 11%; --bg1: #0f5c4a17; --bg2: #15577f17;
+  --page: #f5f6f3; --surface: #ffffff; --ink: #17201c; --muted: #47534c; --line: #dde2dc; --accent: #0f5c4a; --g1: #0f5c4a; --g2: #15577f; --glow: 11%; --flow-ok: #0b7d20; --flow-bad: #c62f30; --bg1: #0f5c4a17; --bg2: #15577f17;
   --good: #0b7d20; --warning: #fbb315; --critical: #c62f30; --neutral: #5a675f;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #101412; --surface: #191e1b; --ink: #eaf0ec; --muted: #bcc8c1; --line: #3a463f; --accent: #6fcfb4; --g1: #6fcfb4; --g2: #72b4ea; --glow: 15%; --bg1: #6fcfb41a; --bg2: #2f6fb32b;
+    --page: #101412; --surface: #191e1b; --ink: #eaf0ec; --muted: #bcc8c1; --line: #3a463f; --accent: #6fcfb4; --g1: #6fcfb4; --g2: #72b4ea; --glow: 15%; --flow-ok: #5fd07a; --flow-bad: #ff8078; --bg1: #6fcfb41a; --bg2: #2f6fb32b;
   }
 }
 @theme inline {
@@ -49,6 +49,19 @@ table.grid-table { width: 100%; border-collapse: collapse; }
 .hero::before { content: ''; position: absolute; z-index: -1; inset: -5rem 0 -3rem; pointer-events: none; background: radial-gradient(closest-side, color-mix(in oklab, var(--g1) var(--glow), transparent), color-mix(in oklab, var(--g2) calc(var(--glow) / 3), transparent) 60%, transparent); }
 /* The step that is happening now: the border only, the surface stays plain. */
 .card.active { border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(100deg, var(--g1), var(--g2)) border-box; }
+.term { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: help; text-decoration: underline dotted 1.5px; text-underline-offset: 4px; }
+.term-tip { position: fixed; z-index: 60; width: min(340px, calc(100vw - 24px)); padding: 0.75rem 0.9rem; border-radius: 8px; background: var(--ink); color: var(--page); font-size: 0.95rem; font-weight: 400; line-height: 1.4; text-align: left; white-space: normal; pointer-events: none; box-shadow: 0 6px 24px #0006; }
+dl.flow-facts { display: grid; gap: 0.15rem; } dl.flow-facts dt { color: var(--muted); } dl.flow-facts dd { font-weight: 600; margin-bottom: 0.5rem; min-width: 0; overflow-wrap: anywhere; }
+.lane-chip { border: 1px solid var(--line); border-radius: 999px; padding: 0.05rem 0.6rem; background: var(--page); }
+.flow-row { cursor: pointer; } .flow-row[data-on] { border-color: var(--accent); }
+.tree-ask { display: inline-block; font-weight: 700; border: 2px solid var(--accent); border-radius: 8px; padding: 0.6rem 0.9rem; background: var(--surface); }
+.tree { margin-left: 1.1rem; border-left: 2.5px solid var(--line); padding-top: 0.8rem; }
+.tree > li { position: relative; padding: 0 0 0.9rem 1.5rem; } .tree > li::before { content: ''; position: absolute; left: 0; top: 0.85rem; width: 1.2rem; border-top: 2.5px solid var(--line); }
+.tree > li:last-child { border-left: 2.5px solid transparent; margin-left: -2.5px; } .tree > li:last-child::after { content: ''; position: absolute; left: 0; top: 0; height: 0.95rem; border-left: 2.5px solid var(--line); }
+.tree:has(> li:last-child) { border-left-color: transparent; } .tree > li:first-child { border-left: 2.5px solid var(--line); margin-left: -2.5px; }
+.tree-chip { display: inline-block; font-weight: 700; border-radius: 999px; padding: 0.05rem 0.8rem; margin-bottom: 0.5rem; border: 2px solid var(--line); background: var(--surface); }
+.tree-chip.yes { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 560px) { .fit-table th, .fit-table td { padding: 9px 8px; white-space: normal; overflow-wrap: anywhere; } .fit-table { table-layout: fixed; } .tree { margin-left: 0.2rem; } .tree > li { padding-left: 0.9rem; } .tree > li::before { width: 0.7rem; } .stack-table thead { display: none; } .stack-table tr { display: block; padding: 0.7rem 0; border-bottom: 1px solid var(--line); } .stack-table td { display: block; border: 0; padding: 0.1rem 1rem; } }
 /* All durations are fixed, so that a recording looks the same every time. */
 @keyframes step-in { from { opacity: 0; transform: translateY(10px); } }
 .step-in { animation: step-in 200ms ease-out; }

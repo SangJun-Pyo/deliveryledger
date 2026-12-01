@@ -22,6 +22,13 @@ export function sharePct(parts: string[], total: string | null | undefined): num
 export const txUrl = (explorers: Record<string, string>, chainId: number | null, tx: string | null | undefined) =>
   chainId !== null && tx && explorers[chainId] ? `${explorers[chainId]!.replace(/\/$/, '')}/tx/${tx}` : null;
 
+/** Plain words for recorded values; the raw value stays in the title. */
+export const OUTCOMES: Record<string, string> = { DELIVERED: 'Buyer said: delivered', NOT_DELIVERED: 'Buyer said: not delivered', INVALID_DELIVERY: 'Buyer said: not what was promised' };
+export const STATUSES: Record<string, string> = {
+  'payment-required': 'Not paid yet', 'payment-submitted': 'Submitted', 'payment-verified': 'Verified', 'payment-processing': 'Processing', 'payment-included': 'In a block',
+  'payment-safe': 'Settled (safe)', 'payment-finalized': 'Settled (final)', 'payment-failed': 'Failed',
+};
+
 /** The glossary behind every badge: what a verdict shows, and what it does not. */
 export const GLOSSARY: Record<string, { proven: string; notProven: string }> = {
   NOT_POSTED_BY_DEADLINE: { proven: 'No delivery was posted on the DeliveryBoard by the deadline; every block up to it was read.', notProven: 'That nothing was sent off-chain.' },

@@ -17,6 +17,8 @@
       "actions": [{ "at": 1, "do": "next" }, { "at": 10, "do": "next" }] },
     { "id": "verify", "seconds": 20, "caption": "Anyone can re-check: it does not match the commitment.", "edges": ["check"], "chips": ["runs in the browser, reads HSK Chain", "{T5.verdict}"],
       "actions": [{ "at": 1.5, "do": "verify" }, { "at": 14, "do": "next" }] },
+    { "id": "flow", "only": "A", "seconds": 11, "caption": "The whole purchase, step by step, from the recorded run.", "edges": ["commit", "pay", "badpost", "proof", "check"], "chips": ["{T5.verdict}"],
+      "actions": [{ "at": 0, "do": "flow", "arg": "Wrong data (T5)" }, { "at": 1.2, "do": "flownext" }, { "at": 2.7, "do": "flownext" }, { "at": 4.2, "do": "flownext" }, { "at": 5.7, "do": "flownext" }, { "at": 7.2, "do": "flownext" }, { "at": 8.7, "do": "flownext" }] },
     { "id": "chain", "seconds": 15, "caption": "Every line here is read from the chain.", "edges": ["check"], "chips": ["contract {board}"],
       "actions": [{ "at": 0, "do": "goto", "arg": "/proof" }, { "at": 4, "do": "scroll", "arg": "430" }, { "at": 8, "do": "scroll", "arg": "480" }, { "at": 11.5, "do": "scroll", "arg": "480" }] }
   ],

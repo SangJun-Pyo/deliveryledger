@@ -1,6 +1,6 @@
 # DeliveryLedger
 
-`docs/SPEC.md` is the source of truth; `docs/SPEC_ADDENDUM_A.md` wins for delivery, `docs/SPEC_ADDENDUM_B.md` wins over both (RULE_VERSION 3), `docs/SPEC_ADDENDUM_C.md` covers the public lab, proof page and video (server host redacted; it is in `.env` as PUBLIC_HOST).
+`docs/SPEC.md` is the source of truth; `docs/SPEC_ADDENDUM_A.md` wins for delivery, `docs/SPEC_ADDENDUM_B.md` wins over both (RULE_VERSION 3), `docs/SPEC_ADDENDUM_D.md` covers the story page (`/`, Orders moved to `/orders`), `docs/SPEC_ADDENDUM_C.md` covers the public lab, proof page and video (server host redacted; it is in `.env` as PUBLIC_HOST).
 **When the human says HSP is approved: commit, stop, do addendum B §5 first.** B4 (bond) only after a real HSP payment and real T1/T5. Live HSP MCP schemas override it (then update the spec).
 Deadline: 2026-12-03 13:00 KST (internal 12:00). Team / merchant_name: exactly `FinVibe`.
 
@@ -79,6 +79,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - [x] Addendum A code; addendum B1 (rules v3), B3 (`pnpm measure`), B2 (buyer proof); 245 tests x3 on Linux
 - [x] 12/1: T1-T5 v3 on the new board, real board transactions, payments SIMULATED; T5 re-verified from chain logs
 - [x] 12/1: addendum C: /lab, /proof at `deliveryledger.markovgames.com` (PUBLIC_HOST), live T5 from the public page, variant B video
+- [x] 12/2: addendum D: How it works page with the step diagram (data from replays), decision tree, plain labels, tooltips; video beat `flow` (variant A only)
 - [ ] After real T1/T5: `pnpm lab:export -- --run <dir>`, redeploy, `pnpm video -- --variant A`
 - [ ] B4: not started, waits for a real HSP payment
 - [x] 12/1: T1-T5 with real board transactions, payments SIMULATED (README board block)

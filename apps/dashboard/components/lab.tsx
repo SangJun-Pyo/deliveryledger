@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FlowDiagram } from '@/components/brand';
 import { SimulatedTag, VerdictBadge } from '@/components/ui';
+import { StatusBanner } from '@/components/status';
+import { Term } from '@/components/term';
 import { VerifyOnchain } from '@/components/verify-onchain';
 import type { PublicCase, Replay } from '@/lib/case';
 import { GLOSSARY, short, time } from '@/lib/format';
@@ -30,7 +32,7 @@ function stepsOf(c: PublicCase, scenario: Scenario, o: { explorer: string; rpcUr
   const before = b.commit && p.settledAt ? Math.round((Date.parse(p.settledAt) - Date.parse(b.commit.at)) / 1000) : null;
   const steps: Step[] = [
     { key: 'terms', title: 'Terms', tone: 'done', chip: 'agreed', at: c.createdAt, body: <>Seller <strong>{c.sellerId}</strong> offers {c.terms.sku} for {c.terms.priceUsd.toFixed(2)} USD.{c.induced.fault && <> <span className="text-muted">Seller fault switched on for the demo: {c.induced.fault}.</span></>}</> },
-    { key: 'commit', title: 'Commitment on HSK Chain (before payment)', tone: b.commit ? 'done' : 'wait', chip: b.commit ? 'on chain' : 'waiting', at: b.commit?.at ?? null, body: b.commit ? <>The seller fixed its exact answer as a hash{before !== null && before >= 0 ? `, ${before} s before the payment settled` : ''}. <Tx hash={b.commit.tx} explorer={o.explorer} /></> : 'The seller is committing to its answer.' },
+    { key: 'commit', title: 'Commitment on HSK Chain (before payment)', tone: b.commit ? 'done' : 'wait', chip: b.commit ? 'on chain' : 'waiting', at: b.commit?.at ?? null, body: b.commit ? <>The seller fixed its exact answer as a <Term name="hash" />{before !== null && before >= 0 ? `, ${before} s before the payment settled` : ''}. <Tx hash={b.commit.tx} explorer={o.explorer} /></> : 'The seller is committing to its answer.' },
     { key: 'pay', title: 'Payment via HSP', tone: settled ? (c.simulatedPayment ? 'none' : 'done') : 'wait', chip: settled ? (c.simulatedPayment ? 'simulated' : p.status!) : 'waiting', at: p.settledAt, body: c.simulatedPayment
       ? <><SimulatedTag on /> No HSP payment was made and no token moved. HSP QA access is pending; the records on HSK Chain are real.</>
       : <>flow_id <span className="mono">{c.flowId}</span>, {p.status}, attribution verified: {p.attributionVerified === null ? 'unavailable' : p.attributionVerified ? 'yes' : 'no'}. <span className="mono">{p.txHash ?? 'transaction unavailable'}</span></> },
@@ -48,7 +50,7 @@ function stepsOf(c: PublicCase, scenario: Scenario, o: { explorer: string; rpcUr
     <div className="space-y-2">
       <VerdictBadge verdict={v.verdict} large />
       {g && <p>{g.proven} <span className="text-muted">Not proven: {g.notProven}</span></p>}
-      <p className="text-muted">Decided by fixed rules, not by AI. Receipts alone (rule version 1) would say: {c.v1 === 'NON_DELIVERY_SUSPECTED' ? 'non-delivery suspected' : c.v1 === 'INSUFFICIENT_EVIDENCE' ? 'insufficient evidence' : c.v1 === 'COMPLETED' ? 'completed' : 'not decided yet'}.</p>
+      <p className="text-muted">Decided by fixed rules, not by AI. Receipts alone (<Term name="rule version">rule version 1</Term>) would say: {c.v1 === 'NON_DELIVERY_SUSPECTED' ? 'non-delivery suspected' : c.v1 === 'INSUFFICIENT_EVIDENCE' ? 'insufficient evidence' : c.v1 === 'COMPLETED' ? 'completed' : 'not decided yet'}.</p>
     </div>
   ) : none ? null : 'The rules decide when the records are complete.' });
   return steps;
@@ -226,10 +228,7 @@ export function LabClient({ replays, live, liveBoard, freeText, realPayments, rp
   }
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <div role="note" className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-lg border-2 border-warning bg-surface px-4 py-3 font-semibold">
-        {realPayments ? <><span>Replays: real HSP QA payments</span><span>Live runs: payments simulated</span></> : <><span>HSP QA access pending</span><span>Payments simulated</span></>}
-        <span className="text-accent">HSK Chain records real</span>
-      </div>
+      <StatusBanner real={realPayments} />
       <header className={`hero space-y-3 ${items.length ? '' : 'pt-2 sm:pt-6'}`}>
         <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-5xl">What did your agent actually get?</h1>
         <p className="max-w-xl text-lg">An agent pays another agent for data. See what the seller committed to, what it posted, and check it yourself.</p>
@@ -262,10 +261,11 @@ export function LabClient({ replays, live, liveBoard, freeText, realPayments, rp
         <section aria-label="How it works" className="space-y-6">
           <div className="card p-4 sm:p-7"><FlowDiagram /></div>
           <ol className="grid gap-3 sm:grid-cols-2">
-            {[['Commit', 'The seller puts the hash of its exact answer on HSK Chain.'], ['Pay', 'The buyer agent pays through HSP, only with that commitment in place.'], ['Post', 'The seller posts the answer on HSK Chain, encrypted to the buyer.'], ['Prove', 'If it is something else, the buyer proves it. Anyone can check.']].map(([t, d], i) => (
+            {[['Commit', 'The seller puts a fingerprint of its exact answer on HSK Chain.'], ['Pay', 'The buyer agent pays through HSP, only with that commitment in place.'], ['Post', 'The seller posts the answer on HSK Chain, encrypted to the buyer.'], ['Prove', 'If it is something else, the buyer proves it. Anyone can check.']].map(([t, d], i) => (
               <li key={t} className="card flex gap-4 p-5"><span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-lg font-bold text-page">{i + 1}</span><div><h2 className="text-lg font-bold">{t}</h2><p>{d}</p></div></li>
             ))}
           </ol>
+          <p className="flex flex-wrap gap-x-6 gap-y-2 text-lg"><Link className="link font-semibold" href="/compare">See two orders side by side →</Link><Link className="link font-semibold" href="/">How it works →</Link></p>
         </section>
       )}
     </div>

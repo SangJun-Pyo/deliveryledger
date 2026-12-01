@@ -1,6 +1,6 @@
 import { meta } from '@/lib/meta';
 import { LabClient } from '@/components/lab';
-import { replayOf } from '@/lib/replays';
+import { realPayments, replayOf } from '@/lib/replays';
 import { EXPLORER, HSK_RPC, LAB_URL } from '@/lib/public';
 
 export const dynamic = 'force-dynamic';
@@ -15,5 +15,5 @@ export default async function LabPage() {
     } catch { /* live runs are shown as off */ }
   }
   const replays = Object.fromEntries(['T1', 'T2', 'T5'].map((s) => [s, replayOf(s)]));
-  return <LabClient replays={replays} live={info !== null} liveBoard={info?.board ?? null} freeText={info?.freeText ?? false} realPayments={['T1', 'T5'].every((s) => replays[s] && !replays[s]!.case.simulatedPayment)} rpcUrl={HSK_RPC} explorer={EXPLORER} />;
+  return <LabClient replays={replays} live={info !== null} liveBoard={info?.board ?? null} freeText={info?.freeText ?? false} realPayments={realPayments()} rpcUrl={HSK_RPC} explorer={EXPLORER} />;
 }

@@ -32,7 +32,7 @@ export default async function Sellers() {
                     <div className="flex items-center gap-3">
                       <span className="w-14 text-right font-semibold tabular-nums">{pct(s.nonDeliveryRate)}</span>
                       {s.nonDeliveryRate !== null && (
-                        <span aria-hidden title={`${s.nonDelivery} of ${s.completed + s.nonDelivery + s.insufficient} decided orders`} className="relative h-2 w-28 rounded-r bg-line">
+                        <span aria-hidden title={`${s.nonDelivery} of ${s.completed + s.nonDelivery + s.insufficient} decided orders`} className="relative h-2 w-16 rounded-r bg-line">
                           <span className="absolute inset-y-0 left-0 rounded-r bg-accent" style={{ width: `${s.nonDeliveryRate * 100}%` }} />
                           <span className="absolute -inset-y-1 w-px bg-ink" style={{ left: '30%' }} />
                         </span>
@@ -40,7 +40,7 @@ export default async function Sellers() {
                     </div>
                   </td>
                   <td className="num">{s.nonDeliveryWithOutflow}</td>
-                  <td className="min-w-52">
+                  <td className="min-w-36">
                     {s.escalation ? (
                       <div>
                         <span className="inline-flex items-center gap-2 font-semibold"><span aria-hidden className="inline-flex size-5 items-center justify-center rounded-full bg-warning text-xs font-bold text-black">!</span>Refer to review</span>

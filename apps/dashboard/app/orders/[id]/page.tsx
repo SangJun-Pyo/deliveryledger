@@ -7,7 +7,7 @@ import { HSK_RPC, PUBLIC_MODE } from '@/lib/public';
 import { meta } from '@/lib/meta';
 import { Hash, OrderTags, SimulatedTag, VerdictBadge, flagsOf } from '@/components/ui';
 import { getInfo, getOrder, type Row } from '@/lib/api';
-import { GLOSSARY, NA, VERDICTS, amount, sharePct, time, txUrl } from '@/lib/format';
+import { GLOSSARY, NA, OUTCOMES, STATUSES, VERDICTS, amount, sharePct, time, txUrl } from '@/lib/format';
 
 export const metadata = meta('Order', 'One order: commitment before payment, settlement, encrypted delivery, and a verdict that names the fact that was verified.');
 export const dynamic = 'force-dynamic';
@@ -51,7 +51,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   for (const e of of('ledger', 'PAYMENT_STATUS')) {
     const settled = e.payload.to === 'payment-safe' || e.payload.to === 'payment-finalized';
     steps.push({
-      at: e.at, who: 'HSP', title: e.payload.to,
+      at: e.at, who: 'HSP', title: `${STATUSES[e.payload.to] ?? e.payload.to} (${e.payload.to})`,
       body: settled || e.payload.reason ? <dl className="facts">
         {settled && <><dt>Transaction</dt><dd><Hash value={e.payload.txHash} href={txUrl(info.explorers, info.paymentChainId, e.payload.txHash)} /></dd>
           <dt>Attribution verified</dt><dd>{e.payload.attributionVerified === null ? NA : e.payload.attributionVerified ? 'yes' : 'no'}</dd></>}
@@ -69,7 +69,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   for (const a of d.attempts) steps.push({ at: a.at, who: 'Buyer', title: `Delivery attempt ${a.n}: ${a.http_status === 200 && !a.error ? 'valid quote received' : a.error ?? `HTTP ${a.http_status}`}`, body: <span className="text-muted">{Math.round(a.latency_ms)} ms</span> });
   for (const e of of('seller', 'DELIVERY_SERVED')) steps.push({ at: e.at, who: 'Seller', title: 'Seller reports that it served the quote', body: <span className="text-muted">The seller&apos;s claim. It does not decide the verdict.</span> });
   if (r) steps.push({
-    at: r.signed_at, who: 'Buyer', title: `Receipt: ${r.outcome}`,
+    at: r.signed_at, who: 'Buyer', title: `Receipt. ${OUTCOMES[r.outcome] ?? r.outcome}`,
     body: <dl className="facts">
       <dt>Buyer signature</dt><dd>{r.sig_valid ? '✓ verified' : '✕ invalid'}</dd>
       <dt>Terms</dt><dd>{r.terms_match ? '✓ match the order' : '✕ do not match'}</dd>
@@ -85,7 +85,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <p className="text-muted"><Link className="link" href="/">Orders</Link> / {o.seller_id}</p>
+        <p className="text-muted"><Link className="link" href="/orders">Orders</Link> / {o.seller_id}</p>
         <h1><VerdictBadge verdict={v?.verdict} large /></h1>
         <p>{VERDICTS[v?.verdict]?.hint} {v && <span className="text-muted">Rule {v.rule_fired}.</span>}</p>
         {GLOSSARY[v?.verdict] && (

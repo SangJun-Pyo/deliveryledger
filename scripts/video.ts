@@ -13,8 +13,8 @@ import { contracts } from '../apps/dashboard/lib/contracts.ts';
 import { GLOSSARY, VERDICTS, short } from '../apps/dashboard/lib/format.ts';
 import { srt, type Cue } from './lib/srt.ts';
 
-interface Action { at: number; do: 'prompt' | 'next' | 'verify' | 'goto' | 'scroll'; arg?: string }
-interface Beat { id: string; seconds: number; caption: string; captionB?: string; edges: string[]; chips: string[]; actions: Action[] }
+interface Action { at: number; do: 'prompt' | 'next' | 'verify' | 'goto' | 'scroll' | 'flow' | 'flownext'; arg?: string }
+interface Beat { id: string; seconds: number; caption: string; captionB?: string; only?: 'A' | 'B'; edges: string[]; chips: string[]; actions: Action[] }
 interface Timeline { title: { seconds: number; caption: string }; beats: Beat[]; end: { seconds: number; caption: string; limit: string } }
 interface Replay { run: string; recordedAt: string; board: { address: string }; cases: Record<string, PublicCase> }
 
@@ -53,7 +53,7 @@ async function record(page: Page, dir: string, width: number, height: number) {
 }
 
 async function main() {
-  const { values } = parseArgs({ args: process.argv.slice(2).filter((a) => a !== '--'), options: { variant: { type: 'string', default: 'B' }, run: { type: 'string' }, base: { type: 'string' } } });
+  const { values } = parseArgs({ args: process.argv.slice(2).filter((a) => a !== '--'), options: { variant: { type: 'string', default: 'B' }, run: { type: 'string' }, base: { type: 'string' }, 'all-beats': { type: 'boolean', default: false } } });
   const variant = values.variant;
   if (variant !== 'A' && variant !== 'B') throw new Error('--variant takes A (real HSP) or B (HSP pending)');
   const root = findRoot();
@@ -86,7 +86,8 @@ async function main() {
     }
   });
   void GLOSSARY;
-  const beats = timeline.beats.map((b) => ({ ...b, caption: fill(variant === 'B' ? b.captionB ?? b.caption : b.caption), chips: b.chips.map(fill) }));
+  // --all-beats also renders the beats of the other variant, to try them out.
+  const beats = timeline.beats.filter((b) => !b.only || b.only === variant || values['all-beats']).map((b) => ({ ...b, caption: fill(variant === 'B' ? b.captionB ?? b.caption : b.caption), chips: b.chips.map(fill) }));
 
   const work = join(root, 'video', 'work');
   const out = join(root, 'video', 'out');
@@ -179,6 +180,16 @@ async function main() {
         await left.getByText('Payload hash does not match').waitFor({ timeout: 20_000 });
         await left.locator('li[data-step=verify]').last().evaluate((e) => { scrollBy({ top: e.getBoundingClientRect().top - 24, behavior: 'smooth' }); });
       } else if (a.do === 'goto') await left.goto(base + a.arg!);
+      else if (a.do === 'flow') {
+        await left.goto(`${base}/`);
+        await left.getByRole('radio', { name: a.arg! }).click();
+        await left.locator('#flow-box li').nth(0).evaluate((e) => { scrollBy({ top: e.getBoundingClientRect().top - 60, behavior: 'instant' }); });
+      } else if (a.do === 'flownext') {
+        // Without moving to the button: the step itself is what should be seen.
+        await left.locator('#flow-box').getByRole('button', { name: 'Next', exact: true }).evaluate((e) => (e as HTMLButtonElement).click());
+        await sleep(120);
+        await left.locator('#flow-box li:has([data-on])').evaluate((e) => { const b = e.getBoundingClientRect(); scrollBy({ top: b.height > innerHeight - 60 ? b.top - 24 : b.top - (innerHeight - b.height) / 2, behavior: 'smooth' }); });
+      }
       else await left.evaluate((y) => scrollBy({ top: y, behavior: 'smooth' }), Number(a.arg));
     };
 

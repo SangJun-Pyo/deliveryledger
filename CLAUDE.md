@@ -1,6 +1,7 @@
 # DeliveryLedger
 
-`docs/SPEC.md` is the source of truth; `docs/SPEC_ADDENDUM_A.md` wins for delivery and verdict logic. Live HSP MCP schemas override it (then update the spec).
+`docs/SPEC.md` is the source of truth; `docs/SPEC_ADDENDUM_A.md` wins for delivery, `docs/SPEC_ADDENDUM_B.md` wins over both (RULE_VERSION 3).
+**When the human says HSP is approved: commit, stop, do addendum B §5 first.** B4 (bond) only after a real HSP payment and real T1/T5. Live HSP MCP schemas override it (then update the spec).
 Deadline: 2026-12-03 13:00 KST (internal 12:00). Team / merchant_name: exactly `FinVibe`.
 
 ## Stack
@@ -14,7 +15,7 @@ Node 22.12+, pnpm 10 workspaces (via corepack), TypeScript strict run by tsx (no
   - `rules.ts` pure verdict rules, `evidence.ts` bundles, `anchor.ts` HSK anchoring, `explain.ts` AI summary
 - `apps/dashboard`: reads only from the ledger
 - `contracts`: EvidenceRegistry, DeliveryBoard
-- Chain witness: `packages/shared/src/{ecies,board,board-chain}.ts`, `apps/ledger/src/{rules-v2,relay,board-watcher}.ts`
+- Chain witness: `packages/shared/src/{ecies,board,board-chain}.ts`, `apps/ledger/src/{rules-v2,rules-v3,relay,board-watcher}.ts`, `dleq.ts` (buyer proof)
 - `scripts/lib/services.ts`: wiring shared by the scripts
 
 ## Commands
@@ -36,6 +37,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `pnpm demo:batch --real N --sim N` (per seller; stop `serve` first)
 - `pnpm test:contracts`, `pnpm build:contracts`, `pnpm deploy:registry [--mainnet]`, `pnpm deploy:board`
 - `docker compose up -d --build`, then `docker compose run --rm hero`
+- `pnpm measure`: `docs/COST_LATENCY.md` and the README cost block from chain receipts; never edit by hand
 - `pnpm report`: fills the README results and board blocks; never edit those blocks by hand
 - `pnpm serve [ledger|seller]`, `pnpm buy -- --key K "request"`: real HSP only
 
@@ -59,19 +61,22 @@ Prefix with `corepack` if pnpm is not on PATH.
 
 - A case is frozen and anchored only 30 s after its deadline, so the bundle contains the money flow. Frozen bundles never change; a later receipt only changes the live verdict.
 - v2 needs `DELIVERY_BOARD_ADDRESS` (or the offline `MemoryBoard`); otherwise v1. v1 code and tests stay untouched; `Ledger` defaults to v1, the services to v2.
+- v3 is the default; v1 and v2 stay for comparison. Malformed postings (no valid proof of knowledge of R) count as publicly opened mismatches, and the buyer never makes a DLEQ proof for them (it could open another delivery).
 - v2 refines addendum §4 so that "proven" stays true: deadline = max(deliverBy, settlement + SLA) + grace; absence counts only up to the last board block read; complaints signed before the delivery (15 s clock tolerance) are ignored; the reveal window runs from the receipt's arrival; a revealed key that does not fit the ciphertext is no reveal.
 - The v2 payload has no flowId/termsHash (it is committed before the order exists); the order binding is the seller-signed on-chain commitment, and termsHash covers the commitment.
-- The seller delivers when it sees the settlement itself, never because the buyer asks. It reveals only while the ledger records `DISPUTE_AWAITING_REVEAL`.
+- The seller delivers when it sees the settlement itself, never because the buyer asks. It reveals only voluntarily while the ledger records a dispute.
 - Board rows carry their own `simulated` label: a SIMULATED payment can have a real board transaction.
 - Simulated cases are frozen but never anchored. A receipt with a bad signature counts as no receipt.
 - Received amount comes from the settlement tx logs (`payments.received_raw`). Anchors are keyed by case and chain, so hero cases can be re-anchored on mainnet.
 - non_delivery_rate = non-delivery / (completed + non-delivery + insufficient).
 
 ## Current milestone: addendum A, then M3 (live steps of M0-M2 still open)
-- [x] 12/1: EvidenceRegistry `0xdbf8a80d6216707c4955696a1b40ad8e33950211` and DeliveryBoard `0x78a4A277e844769F3676D5bd6d6E892697bC1144` on HSK testnet
-- [x] Relay, seller, buyer, rules v2, dashboard panel, e2e; 208 tests on Linux
+- [x] 12/1: EvidenceRegistry `0xdbf8a80d6216707c4955696a1b40ad8e33950211` and DeliveryBoard `0x8f502F99b032bd8d74b002AEE4c64FEcE307348B` (with buyer proofs; the first one, `0x78a4A277e844769F3676D5bd6d6E892697bC1144`, is retired) on HSK testnet
+- [x] Addendum A code; addendum B1 (rules v3), B3 (`pnpm measure`), B2 (buyer proof); 245 tests x3 on Linux
+- [x] 12/1: T1-T5 v3 on the new board, real board transactions, payments SIMULATED; T5 re-verified from chain logs
+- [ ] B4: not started, waits for a real HSP payment
 - [x] 12/1: T1-T5 with real board transactions, payments SIMULATED (README board block)
-- [ ] `demo:batch --sim` next to real orders: sim orders have no board, so v2 would call them NO_COMMITMENT; fix before using it
+- [ ] `demo:batch --sim` next to real orders: sim orders have no board, so v2 and v3 would call them NO_COMMITMENT; fix before using it
 - [ ] Server: `env:push` with the new addresses (show the list first), redeploy
 
 ### M3

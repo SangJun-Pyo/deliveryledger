@@ -1,6 +1,6 @@
 # DeliveryLedger
 
-`docs/SPEC.md` is the source of truth. Live HSP MCP schemas override it (then update the spec).
+`docs/SPEC.md` is the source of truth; `docs/SPEC_ADDENDUM_A.md` wins for delivery and verdict logic. Live HSP MCP schemas override it (then update the spec).
 Deadline: 2026-12-03 13:00 KST (internal 12:00). Team / merchant_name: exactly `FinVibe`.
 
 ## Stack
@@ -13,7 +13,8 @@ Node 22.12+, pnpm 10 workspaces (via corepack), TypeScript strict run by tsx (no
 - `apps/ledger`: SQLite, ingest, HSP poller, chain watcher, read API
   - `rules.ts` pure verdict rules, `evidence.ts` bundles, `anchor.ts` HSK anchoring, `explain.ts` AI summary
 - `apps/dashboard`: reads only from the ledger
-- `contracts`: EvidenceRegistry
+- `contracts`: EvidenceRegistry, DeliveryBoard
+- Chain witness: `packages/shared/src/{ecies,board,board-chain}.ts`, `apps/ledger/src/{rules-v2,relay,board-watcher}.ts`
 - `scripts/lib/services.ts`: wiring shared by the scripts
 
 ## Commands
@@ -28,13 +29,14 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `pnpm hsp:check`: real HSP, read-only; saves `data/hsp-tools.json` and `data/chain-config.json`
 - `pnpm pay:once`: one real 1 USD payment, manual approval
 - `pnpm pay:once:mock`: offline, SIMULATED
-- `pnpm demo:hero`: T1/T2/T3 on real HSP (SIMULATED, in `data/mock/<time>`, when `.env` has `HSP_MODE=mock`); rerun resumes, `-- --run NAME` starts a new set
+- `pnpm demo:hero`: T1-T5 on real HSP; with `HSP_MODE=mock` payments are SIMULATED but DeliveryBoard transactions are REAL (costs operator HSK), records in `data/board/<time>`; `-- --only T1,T4` picks scenarios; on real HSP a rerun resumes, `-- --run NAME` starts a new set
+- `DL_DATA_DIR=data/board/<time> pnpm serve ledger` + `pnpm dashboard:dev`: look at a recorded run
 - `pnpm demo:hero:mock`: offline, SIMULATED, in `data/mock/<time>`
 - `pnpm demo:hero:mock --keep` + `pnpm dashboard:dev`: look at the UI offline
 - `pnpm demo:batch --real N --sim N` (per seller; stop `serve` first)
-- `pnpm test:contracts`, `pnpm build:contracts`, `pnpm deploy:registry [--mainnet]`
+- `pnpm test:contracts`, `pnpm build:contracts`, `pnpm deploy:registry [--mainnet]`, `pnpm deploy:board`
 - `docker compose up -d --build`, then `docker compose run --rm hero`
-- `pnpm report`: fills the README results block from real records only; never edit that block by hand
+- `pnpm report`: fills the README results and board blocks; never edit those blocks by hand
 - `pnpm serve [ledger|seller]`, `pnpm buy -- --key K "request"`: real HSP only
 
 ## Guardrails
@@ -56,18 +58,30 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `INGEST_TOKEN` protects ingest and is mandatory when the ledger binds beyond 127.0.0.1.
 
 - A case is frozen and anchored only 30 s after its deadline, so the bundle contains the money flow. Frozen bundles never change; a later receipt only changes the live verdict.
+- v2 needs `DELIVERY_BOARD_ADDRESS` (or the offline `MemoryBoard`); otherwise v1. v1 code and tests stay untouched; `Ledger` defaults to v1, the services to v2.
+- v2 refines addendum §4 so that "proven" stays true: deadline = max(deliverBy, settlement + SLA) + grace; absence counts only up to the last board block read; complaints signed before the delivery (15 s clock tolerance) are ignored; the reveal window runs from the receipt's arrival; a revealed key that does not fit the ciphertext is no reveal.
+- The v2 payload has no flowId/termsHash (it is committed before the order exists); the order binding is the seller-signed on-chain commitment, and termsHash covers the commitment.
+- The seller delivers when it sees the settlement itself, never because the buyer asks. It reveals only while the ledger records `DISPUTE_AWAITING_REVEAL`.
+- Board rows carry their own `simulated` label: a SIMULATED payment can have a real board transaction.
 - Simulated cases are frozen but never anchored. A receipt with a bad signature counts as no receipt.
 - Received amount comes from the settlement tx logs (`payments.received_raw`). Anchors are keyed by case and chain, so hero cases can be re-anchored on mainnet.
 - non_delivery_rate = non-delivery / (completed + non-delivery + insufficient).
 
-## Current milestone: M3 (live steps of M0-M2 still open)
+## Current milestone: addendum A, then M3 (live steps of M0-M2 still open)
+- [x] 12/1: EvidenceRegistry `0xdbf8a80d6216707c4955696a1b40ad8e33950211` and DeliveryBoard `0x78a4A277e844769F3676D5bd6d6E892697bC1144` on HSK testnet
+- [x] Relay, seller, buyer, rules v2, dashboard panel, e2e; 208 tests on Linux
+- [x] 12/1: T1-T5 with real board transactions, payments SIMULATED (README board block)
+- [ ] `demo:batch --sim` next to real orders: sim orders have no board, so v2 would call them NO_COMMITMENT; fix before using it
+- [ ] Server: `env:push` with the new addresses (show the list first), redeploy
+
+### M3
 - [x] README, `docs/DEMO_SCRIPT.md`, `docs/SUBMISSION.md`, `pnpm report`; README steps verified in a fresh clone (mock only)
 - [ ] `pnpm report` after the real hero run, video, DoraHacks submission
 - [x] Organizer contacts removed from history (original SPEC in ignored `data/SPEC.original.md`); commits use the GitHub noreply address
 
 ### M2
 - [x] Rules with tests, dashboard, contract tests, batch, compose file; 12/1: both images build on EC2 (Linux), 142 tests and the mock hero pass inside, dashboard pages checked on simulated data
-- [ ] Deploy EvidenceRegistry to HSK testnet (needs OPERATOR_PRIVATE_KEY with gas), set EVIDENCE_REGISTRY_ADDRESS
+- [ ] First anchor (needs a real HSP case; simulated cases are never anchored). PUBLIC_URL stays empty (decided 12/1)
 - [x] Dashboard buttons click-tested with Playwright (`pnpm e2e`)
 - [ ] Deploy to the EC2 server, rerun hero from its IP
 

@@ -77,12 +77,17 @@ async function main() {
     const request = { from: 'USD', to: 'KES', amount: 500 };
     const t1 = (await buyer.agent.run({ key: 'e2e-T1', request, sellerId: 'vendor-alpha', demoFault: 'none', reporting: true })).flowId!;
     const t2 = (await buyer.agent.run({ key: 'e2e-T2', request, sellerId: 'vendor-gamma', demoFault: 'fail', reporting: true })).flowId!;
+    const t4 = (await buyer.agent.run({ key: 'e2e-T4', request, sellerId: 'vendor-alpha', demoFault: 'none', reporting: true, demoFalseClaim: true })).flowId!;
+    const t5 = (await buyer.agent.run({ key: 'e2e-T5', request, sellerId: 'vendor-gamma', demoFault: 'garbage', reporting: true })).flowId!;
     await seller.idle();
     await buyer.ledger.flush();
-    const want = { [t1]: 'COMPLETED', [t2]: 'NON_DELIVERY_SUSPECTED' };
+    await ledger.tick();
+    const revealed = await fetch(`${seller.url}/disputes/${t5}/reveal`, { method: 'POST' });
+    assert(revealed.ok, `setup: reveal answered HTTP ${revealed.status}`);
+    const want = { [t1]: 'COMPLETED', [t2]: 'NON_DELIVERY_PROVEN', [t4]: 'BUYER_CLAIM_CONTRADICTED', [t5]: 'INVALID_DELIVERY_PROVEN' };
     for (const until = Date.now() + 20_000; Date.now() < until; await sleep(300)) {
       await ledger.tick();
-      const frozen = await Promise.all([t1, t2].map(async (id) => ((await (await fetch(`${ledger.url}/cases/${id}/evidence`)).json()) as { frozen: boolean }).frozen));
+      const frozen = await Promise.all(Object.keys(want).map(async (id) => ((await (await fetch(`${ledger.url}/cases/${id}/evidence`)).json()) as { frozen: boolean }).frozen));
       if (frozen.every(Boolean)) break;
     }
     const rows = ledger.ledger.verdictRows();
@@ -107,18 +112,37 @@ async function main() {
       await open('/');
       await click('link', 'Compare');
       await page.waitForURL('**/compare');
-      await see('The money moved the same way. The verdicts differ, and the receipt is why.');
+      await see('The money moved the same way. The verdicts differ, and the delivery record is why.');
       const row = async (label: string) => (await page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: label, exact: true }) }).getByRole('cell').allInnerTexts()).map((s) => s.replace(/\s+/g, ' '));
       const verdicts = await row('Decided by rules');
-      assert(verdicts[0]?.includes('Completed') && verdicts[1]?.includes('Non-delivery suspected'), `verdict cells: ${verdicts.join(' | ')}`);
+      assert(verdicts[0]?.includes('Completed') && verdicts[1]?.includes('Non-delivery proven'), `verdict cells: ${verdicts.join(' | ')}`);
       const receipts = await row('Signed receipt');
       assert(receipts[0]?.startsWith('DELIVERED') && receipts[1]?.startsWith('NOT_DELIVERED'), `receipt cells: ${receipts.join(' | ')}`);
       await page.getByText('Money movement (SIMULATED): the same', { exact: true }).waitFor();
+      const board = await row('Delivery on chain');
+      assert(board[0] === 'SIMULATED' && board[1] === 'none by the deadline', `board cells: ${board.join(' | ')}`);
+      const changed = (await page.getByRole('row').filter({ hasText: 'the buyer signed NOT_DELIVERED' }).innerText()).replace(/\s+/g, ' ');
+      assert(changed.includes('Non-delivery suspected') && changed.includes('Buyer claim contradicted'), `v1/v2 row: ${changed}`);
     });
     await check('compare: clicking a seller opens that order', async () => {
       await click('link', 'vendor-gamma');
       await page.waitForURL(`**/orders/${t2}`);
-      await see('Delivery attempt 3: HTTP 503');
+      await see('none by the deadline');
+      assert(await page.getByRole('button', { name: 'Verify publicly' }).count() === 0, 'verify offered without a delivery');
+    });
+    await check('chain witness: verify is off until the key is revealed', async () => {
+      await open(`/orders/${t4}`);
+      assert(await page.getByRole('button', { name: 'Verify publicly' }).isDisabled(), 'button is enabled');
+      await see('demo-induced false claim');
+    });
+    await check('chain witness: verify publicly opens the revealed delivery and shows the mismatch', async () => {
+      await open(`/orders/${t5}`);
+      await click('button', 'Verify publicly');
+      await see('Revealed key belongs to this ciphertext');
+      await see('Ciphertext and commitment match the contract');
+      await see('Payload hash does not match the commitment');
+      await see('Payload does not fit the terms');
+      await see(/not the committed payload/);
     });
     await check('navigation: Sellers, then Orders', async () => {
       await click('link', 'Sellers');

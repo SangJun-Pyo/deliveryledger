@@ -29,6 +29,8 @@ export function OrderTags({ order, flags }: { order: Record<string, any>; flags:
       {flags.includes('RAPID_OUTFLOW') && <Tag title="Context only. Never a verdict by itself.">Rapid outflow</Tag>}
       {order.induced_fault && <Tag title="This fault was switched on for the demo">demo-induced fault: {order.induced_fault}</Tag>}
       {!!order.induced_reporting_off && <Tag title="Buyer reporting was switched off for the demo">demo-induced reporting gap</Tag>}
+      {!!order.induced_false_claim && <Tag title="The buyer was told to deny a delivery for the demo">demo-induced false claim</Tag>}
+      {flags.includes('LATE_DELIVERY') && <Tag>Late delivery</Tag>}
     </span>
   );
 }

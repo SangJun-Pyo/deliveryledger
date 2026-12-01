@@ -49,6 +49,43 @@ export function Recompute({ bundle, ledgerHash, anchoredHash, frozen }: { bundle
   );
 }
 
+interface Check { keyMatches: boolean; decrypted: boolean; payload: unknown; payloadHash: string | null; commitment: string; commitmentMatch: boolean; schemaValid: boolean; reasons: string[]; chainMatches: boolean | null }
+/** Runs the public verifier: revealed key + on-chain ciphertext + buyer public key. No private key is involved. */
+export function VerifyPublicly({ id, revealed }: { id: string; revealed: boolean }) {
+  const [state, setState] = useState<{ check?: Check; error?: string; busy?: boolean }>({});
+  const run = async () => {
+    setState({ busy: true });
+    try {
+      const res = await fetch(`/api/verify/${encodeURIComponent(id)}`);
+      const body = await res.json();
+      setState(res.ok ? { check: body } : { error: body.error });
+    } catch {
+      setState({ error: 'Could not reach the server. Try again.' });
+    }
+  };
+  const c = state.check;
+  const line = (ok: boolean, yes: string, no: string) => (
+    <p className="flex items-start gap-2"><span aria-hidden className={`mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${ok ? 'bg-good' : 'bg-critical'}`}>{ok ? '✓' : '✕'}</span>{ok ? yes : no}</p>
+  );
+  return (
+    <div className="space-y-3">
+      <button className="btn" onClick={run} disabled={!revealed || state.busy}>{state.busy ? 'Verifying…' : 'Verify publicly'}</button>
+      {!revealed && <p className="text-sm text-muted">The content is readable by the buyer only. Anyone can verify it once the seller reveals the key.</p>}
+      {state.error && <p className="text-sm">{state.error}</p>}
+      {c && (
+        <div className="space-y-2 text-sm" aria-live="polite">
+          {c.chainMatches !== null && line(c.chainMatches, 'Ciphertext and commitment match the contract', 'Records differ from the contract')}
+          {line(c.keyMatches, 'Revealed key belongs to this ciphertext', 'Revealed key does not belong to this ciphertext')}
+          {line(c.commitmentMatch, 'Payload hash matches the commitment', 'Payload hash does not match the commitment')}
+          {line(c.schemaValid, 'Payload fits the terms', 'Payload does not fit the terms')}
+          {c.reasons.length > 0 && <p className="text-muted">{c.reasons.join('; ')}</p>}
+          {c.decrypted && <pre className="mono max-h-56 overflow-auto rounded border border-line p-3">{JSON.stringify(c.payload, null, 2)}</pre>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Explain({ id, available }: { id: string; available: boolean }) {
   const [state, setState] = useState<{ text?: string; error?: string; busy?: boolean }>({});
   const run = async () => {

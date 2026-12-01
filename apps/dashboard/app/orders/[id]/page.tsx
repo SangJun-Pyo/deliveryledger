@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { Explain } from '@/components/client';
+import { Explain, VerifyPublicly } from '@/components/client';
 import { Hash, OrderTags, SimulatedTag, VerdictBadge, flagsOf } from '@/components/ui';
 import { getInfo, getOrder, type Row } from '@/lib/api';
 import { NA, VERDICTS, amount, sharePct, time, txUrl } from '@/lib/format';
@@ -20,6 +20,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const of = (source: string, type: string) => events.filter((e) => e.source === source && e.type === type);
   const payTx = txUrl(info.explorers, info.paymentChainId, p.tx_hash);
   const steps: Step[] = [];
+  const board = d.board;
+  const boardTx = (tx: string | null, simulated: unknown) => (simulated ? <span className="flex items-center gap-2"><SimulatedTag on /> no transaction</span> : <Hash value={tx} href={txUrl(info.explorers, info.board?.chainId ?? null, tx)} />);
+  if (board.commitment) steps.push({ at: board.commitment.committed_at, who: 'HSK Chain', title: 'Seller committed to the payload', body: boardTx(board.commitment.commit_tx, board.commitment.simulated) });
+  if (board.delivery) steps.push({ at: board.delivery.delivered_at, who: 'HSK Chain', title: `Encrypted delivery posted${board.delivery.late ? ' (after deliverBy)' : ''}`, body: boardTx(board.delivery.deliver_tx, board.delivery.simulated) });
+  if (board.reveal) steps.push({ at: board.reveal.revealed_at, who: 'HSK Chain', title: 'Seller revealed the delivery key', body: boardTx(board.reveal.reveal_tx, board.reveal.simulated) });
+  const before = board.commitment && p.settled_at ? Math.round((Date.parse(p.settled_at) - Date.parse(board.commitment.committed_at)) / 1000) : null;
 
   steps.push({
     at: o.created_at, who: 'Seller', title: 'Terms published and HSP order created',
@@ -34,6 +40,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   for (const e of of('buyer', 'APPROVAL')) steps.push({ at: e.at, who: 'Buyer', title: `${e.payload.data.approved ? 'Approved' : 'Declined'} before ${e.payload.data.stage} (${e.payload.data.mode})` });
   for (const e of of('buyer', 'SIGNED')) steps.push({ at: e.at, who: 'Buyer', title: 'Payment authorization signed', body: <Hash value={e.payload.data.signature} /> });
   for (const e of of('buyer', 'PAYMENT_SUBMITTED')) steps.push({ at: e.at, who: 'Buyer', title: 'Submitted to HSP' });
+  for (const e of of('buyer', 'DEMO_FALSE_CLAIM')) steps.push({ at: e.at, who: 'Buyer', title: 'Buyer told to deny the delivery (demo-induced)' });
+  for (const e of of('buyer', 'BOARD_DELIVERY_READ')) steps.push({ at: e.at, who: 'Buyer', title: e.payload.data.commitmentMatched && !e.payload.data.reasons.length ? 'Buyer decrypted the delivery: matches the commitment' : `Buyer decrypted the delivery: ${e.payload.data.reasons.join('; ')}` });
   for (const e of of('buyer', 'REPORTING_OFF')) steps.push({ at: e.at, who: 'Buyer', title: 'Buyer reporting switched off (demo-induced)', body: <span className="text-muted">No heartbeats, attempts or receipt reach the ledger for this order.</span> });
   for (const e of of('ledger', 'PAYMENT_STATUS')) {
     const settled = e.payload.to === 'payment-safe' || e.payload.to === 'payment-finalized';
@@ -87,6 +95,20 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           ))}
         </ol>
         <aside className="space-y-5">
+          {info.board && (
+            <div className="card space-y-3 p-5">
+              <h2 className="font-bold">Chain witness</h2>
+              {board.commitment && (board.commitment.simulated ? <p><SimulatedTag on /></p> : <p className="text-sm text-muted">{o.simulated ? 'The payment is SIMULATED. These board transactions are real, on HSK Chain testnet.' : 'HSK Chain testnet.'}</p>)}
+              <dl className="space-y-2 text-sm">
+                <div><dt className="font-semibold">Commitment</dt><dd>{board.commitment ? <>{boardTx(board.commitment.commit_tx, board.commitment.simulated)}<div className="text-muted">{time(board.commitment.committed_at)}{before !== null && (before >= 0 ? `, ${before} s before the payment settled` : `, ${-before} s after the payment settled`)}</div></> : 'none'}</dd></div>
+                <div><dt className="font-semibold">Deliver by</dt><dd>{time(board.commitment?.deliver_by)}</dd></div>
+                <div><dt className="font-semibold">Delivery</dt><dd>{board.delivery ? <>{boardTx(board.delivery.deliver_tx, board.delivery.simulated)}<div className="text-muted">{time(board.delivery.delivered_at)}, {board.delivery.late ? 'late' : 'on time'}</div></> : v?.verdict === 'NON_DELIVERY_PROVEN' ? 'none by the deadline' : 'none yet'}</dd></div>
+                <div><dt className="font-semibold">Key reveal</dt><dd>{board.reveal ? boardTx(board.reveal.reveal_tx, board.reveal.simulated) : 'none'}</dd></div>
+                {d.v1 && <div><dt className="font-semibold">Without the chain witness (rule version 1)</dt><dd>{VERDICTS[d.v1.verdict]?.label ?? d.v1.verdict}</dd></div>}
+              </dl>
+              {board.delivery && <VerifyPublicly id={id} revealed={!!board.reveal} />}
+            </div>
+          )}
           <div className="card space-y-3 p-5">
             <h2 className="font-bold">Evidence</h2>
             <p className="text-sm text-muted">Settlement: <Hash value={p.tx_hash} href={payTx} /></p>

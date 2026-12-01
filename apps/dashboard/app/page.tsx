@@ -11,7 +11,7 @@ export default async function Orders() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Orders</h1>
-        <p className="text-muted">HSP says whether it was paid. The buyer&apos;s signed receipt says whether it arrived.</p>
+        <p className="text-muted">HSP says whether it was paid. The DeliveryBoard on HSK Chain says whether it was delivered.</p>
       </div>
       {orders.length === 0 ? <Empty>No orders yet. Run <span className="mono">pnpm demo:hero</span> to record some.</Empty> : (
         <div className="card overflow-x-auto">

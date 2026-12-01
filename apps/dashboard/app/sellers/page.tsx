@@ -1,21 +1,23 @@
 import { Empty, Hash, SimulatedTag } from '@/components/ui';
-import { ledger, type Row } from '@/lib/api';
+import { getInfo, ledger, type Row } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Sellers() {
-  const sellers = (await ledger<Row[]>('/sellers')) ?? [];
+  const [sellerRows, buyerRows, info] = await Promise.all([ledger<Row[]>('/sellers'), ledger<Row[]>('/buyers'), getInfo()]);
+  const sellers = sellerRows ?? [];
+  const buyers = info.ruleVersion >= 2 ? buyerRows ?? [] : [];
   const pct = (r: number | null) => (r === null ? 'no decided orders' : `${(r * 100).toFixed(1).replace(/\.0$/, '')}%`);
   return (
     <div className="space-y-5">
       <div className="max-w-3xl">
         <h1 className="text-2xl font-bold tracking-tight">Sellers</h1>
-        <p className="text-muted">One exception is not an accusation. A seller is referred to review at 3 or more suspected non-deliveries and a rate of 30% or more of decided orders.</p>
+        <p className="text-muted">One exception is not an accusation. A seller is referred to review at 3 or more {info.ruleVersion >= 2 ? 'proven or presumed' : 'suspected'} non-deliveries and a rate of 30% or more of decided orders.</p>
       </div>
       {sellers.length === 0 ? <Empty>No sellers are configured.</Empty> : (
         <div className="card overflow-x-auto">
           <table className="grid-table">
-            <thead><tr><th>Seller</th><th className="num">Orders</th><th className="num">Completed</th><th className="num">Non-delivery</th><th className="num">Insufficient</th><th>Non-delivery rate</th><th className="num">With rapid outflow</th><th>Status</th></tr></thead>
+            <thead><tr><th>Seller</th><th className="num">Orders</th><th className="num">{info.ruleVersion >= 2 ? 'Delivered' : 'Completed'}</th><th className="num">Non-delivery</th><th className="num">Insufficient</th><th>Non-delivery rate</th><th className="num">With rapid outflow</th><th>Status</th></tr></thead>
             <tbody>
               {sellers.map((s) => (
                 <tr key={s.sellerId}>
@@ -50,6 +52,17 @@ export default async function Sellers() {
             </tbody>
           </table>
         </div>
+      )}
+      {buyers.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-xl font-bold tracking-tight">Buyers</h2>
+          <div className="card overflow-x-auto">
+            <table className="grid-table">
+              <thead><tr><th>Buyer</th><th className="num">Orders</th><th className="num">Claims contradicted by the chain</th><th>Status</th></tr></thead>
+              <tbody>{buyers.map((b) => <tr key={b.address}><td><Hash value={b.address} /></td><td className="num">{b.orders}</td><td className="num">{b.claimsContradicted}</td><td>{b.escalation ? 'Refer to review' : <span className="text-muted">No flag</span>}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </section>
       )}
       <p className="text-sm text-muted">The marker on each bar is the 30% review threshold.</p>
     </div>

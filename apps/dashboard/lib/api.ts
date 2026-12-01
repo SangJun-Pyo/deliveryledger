@@ -14,10 +14,13 @@ export async function ledger<T = any>(path: string): Promise<T | null> {
 export interface Info {
   mode: string; merchantName: string; paymentChainId: number; registry: string | null; anchorChainId: number | null;
   explorers: Record<string, string>; decimals: number | null; explain: boolean; ruleVersion: number; graceSec: number; outflowWindowSec: number;
+  board: { address: string; chainId: number; simulated: boolean } | null;
 }
 export const getInfo = () => ledger<Info>('/info') as Promise<Info>;
 
 export interface OrderDetail {
   order: Row; payment: Row; transfers: Row[]; attempts: Row[]; receipt: Row | null; verdict: Row | null; anchors: Row[]; events: Row[];
+  v1: { verdict: string; rule: string } | null;
+  board: { commitment: Row | null; delivery: Row | null; reveal: Row | null };
 }
 export const getOrder = (id: string) => ledger<OrderDetail>(`/orders/${encodeURIComponent(id)}`);

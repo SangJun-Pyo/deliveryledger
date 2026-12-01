@@ -8,6 +8,7 @@
   },
   "scripts": {
     "keys:init": "tsx scripts/keys-init.ts",
+    "fund:sellers": "tsx scripts/fund-sellers.ts",
     "hsp:check": "tsx scripts/hsp-check.ts",
     "pay:once": "tsx scripts/pay-once.ts",
     "serve": "tsx scripts/serve.ts",

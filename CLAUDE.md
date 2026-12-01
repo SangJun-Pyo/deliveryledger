@@ -22,6 +22,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `pnpm install`, then `pnpm hooks:install`
 - `pnpm test`, `pnpm typecheck`, `pnpm check:secrets`
 - `pnpm keys:init`: fills empty testnet keys in `.env`, prints addresses only, never replaces a key
+- `pnpm fund:sellers`: 0.01 Sepolia ETH from buyer to each seller; asks first, run by the human only
 - `pnpm hsp:check`: real HSP, read-only; saves `data/hsp-tools.json` and `data/chain-config.json`
 - `pnpm pay:once`: one real 1 USD payment, manual approval
 - `pnpm pay:once:mock`: offline, SIMULATED

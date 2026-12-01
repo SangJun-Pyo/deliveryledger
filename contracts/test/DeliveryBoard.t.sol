@@ -18,6 +18,7 @@ contract DeliveryBoardTest {
     );
     event Delivered(bytes32 indexed orderId, bytes ciphertext, bytes32 ciphertextHash, uint64 at, bool late);
     event KeyRevealed(bytes32 indexed orderId, bytes32 ephemeralPrivKey);
+    event DecryptionProof(bytes32 indexed orderId, bytes sharedPoint, bytes proof);
 
     Vm constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     uint256 constant N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141;
@@ -28,7 +29,8 @@ contract DeliveryBoardTest {
     bytes32 constant C = keccak256("payload");
     bytes32 constant EPH = keccak256("ephemeral");
     bytes constant CT = hex"0102030405";
-    address constant BUYER = address(0xBEEF);
+    uint256 constant BUYER_KEY = 0xBEEF;
+    address BUYER;
     uint64 constant T0 = 1_000_000;
     uint64 constant BY = T0 + 100;
 
@@ -39,6 +41,7 @@ contract DeliveryBoardTest {
         vm.warp(T0);
         board = new DeliveryBoard();
         seller = vm.addr(SELLER_KEY);
+        BUYER = vm.addr(BUYER_KEY);
     }
 
     function _sig(uint256 key, DeliveryBoard b, bytes32 structHash) internal view returns (bytes memory) {
@@ -195,6 +198,59 @@ contract DeliveryBoardTest {
         _commit();
         vm.expectRevert(DeliveryBoard.BadInput.selector);
         board.deliver(ID, "", s);
+    }
+
+    function _proofSig(uint256 key, bytes32 id, bytes memory s, bytes memory p) internal view returns (bytes memory) {
+        return _sig(key, board, keccak256(abi.encode(board.PROOF_TYPEHASH(), id, keccak256(s), keccak256(p))));
+    }
+
+    function testDecryptionProofRecordedOnce() public {
+        bytes memory s = new bytes(65);
+        bytes memory p = new bytes(64);
+        bytes memory sig = _proofSig(BUYER_KEY, ID, s, p);
+        vm.expectRevert(DeliveryBoard.NotDelivered.selector);
+        board.submitDecryptionProof(ID, s, p, sig);
+        _commit();
+        vm.expectRevert(DeliveryBoard.NotDelivered.selector);
+        board.submitDecryptionProof(ID, s, p, sig);
+        _deliver();
+        vm.expectEmit(true, true, true, true);
+        emit DecryptionProof(ID, s, p);
+        vm.prank(address(0x1234));
+        board.submitDecryptionProof(ID, s, p, sig);
+        require(board.proofSubmitted(ID));
+        vm.expectRevert(DeliveryBoard.AlreadyProven.selector);
+        board.submitDecryptionProof(ID, s, p, sig);
+    }
+
+    function testDecryptionProofNeedsTheBuyer() public {
+        bytes memory s = new bytes(65);
+        bytes memory p = new bytes(64);
+        _commit();
+        _deliver();
+        bytes memory bad = _proofSig(SELLER_KEY, ID, s, p);
+        vm.expectRevert(DeliveryBoard.BadSignature.selector);
+        board.submitDecryptionProof(ID, s, p, bad);
+        bytes memory sig = _proofSig(BUYER_KEY, ID, s, p);
+        s[0] = 0x04;
+        vm.expectRevert(DeliveryBoard.BadSignature.selector);
+        board.submitDecryptionProof(ID, s, p, sig);
+        vm.expectRevert(DeliveryBoard.BadInput.selector);
+        board.submitDecryptionProof(ID, new bytes(64), p, sig);
+        vm.expectRevert(DeliveryBoard.BadInput.selector);
+        board.submitDecryptionProof(ID, s, new bytes(65), sig);
+    }
+
+    function testDecryptionProofReplayOnAnotherOrderRejected() public {
+        bytes memory s = new bytes(65);
+        bytes memory p = new bytes(64);
+        _commit();
+        _deliver();
+        board.commit(ID2, seller, BUYER, C, BY, _commitSig(SELLER_KEY, board, ID2));
+        board.deliver(ID2, CT, _deliverSig(SELLER_KEY, ID2, CT));
+        bytes memory sig = _proofSig(BUYER_KEY, ID, s, p);
+        vm.expectRevert(DeliveryBoard.BadSignature.selector);
+        board.submitDecryptionProof(ID2, s, p, sig);
     }
 
     function testMalformedSignatures() public {

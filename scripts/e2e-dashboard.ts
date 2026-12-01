@@ -82,10 +82,6 @@ async function main() {
     await seller.idle();
     await buyer.ledger.flush();
     await ledger.tick();
-    for (const id of [t5]) {
-      const revealed = await fetch(`${seller.url}/disputes/${id}/reveal`, { method: 'POST' });
-      assert(revealed.ok, `setup: reveal answered HTTP ${revealed.status}`);
-    }
     const want = { [t1]: 'COMPLETED', [t2]: 'NOT_POSTED_BY_DEADLINE', [t4]: 'POSTED_ONCHAIN_DISPUTED', [t5]: 'COMMITTED_PAYLOAD_MISMATCH' };
     for (const until = Date.now() + 20_000; Date.now() < until; await sleep(300)) {
       await ledger.tick();
@@ -132,7 +128,7 @@ async function main() {
       await see('none by the deadline');
       assert(await page.getByRole('button', { name: 'Verify publicly' }).count() === 0, 'verify offered without a delivery');
     });
-    await check('chain witness: verify is off until the key is revealed', async () => {
+    await check('chain witness: verify is off until somebody opens the delivery', async () => {
       await open(`/orders/${t4}`);
       assert(await page.getByRole('button', { name: 'Verify publicly' }).isDisabled(), 'button is enabled');
       await see('demo-induced false claim');
@@ -140,10 +136,10 @@ async function main() {
       await see('Live verdict (rule v3)');
       await see(/^Frozen bundle \(rule v3, /);
     });
-    await check('chain witness: verify publicly opens the revealed delivery and shows the mismatch', async () => {
+    await check('chain witness: verify publicly checks the buyer proof and shows the mismatch', async () => {
       await open(`/orders/${t5}`);
       await click('button', 'Verify publicly');
-      await see('Revealed key belongs to this ciphertext');
+      await see('Buyer proof holds: this is what the ciphertext decrypts to');
       await see('Ciphertext and commitment match the contract');
       await see('Payload hash does not match the commitment');
       await see('Payload does not fit the terms');

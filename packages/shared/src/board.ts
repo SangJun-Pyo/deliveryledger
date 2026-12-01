@@ -1,18 +1,21 @@
 import { keccak256, parseAbi, recoverTypedDataAddress, stringToBytes, isAddressEqual, type Address, type Hex, type LocalAccount } from 'viem';
 import { z } from 'zod';
 import { hashCanonical } from './canonical.ts';
-import { decryptWithRevealedKey, pubKeyMatches, revealedKeyMatches } from './ecies.ts';
+import type { SharedProof } from './dleq.ts';
+import { decryptWithRevealedKey, decryptWithSharedPoint, decryptionProofValid, pubKeyMatches, revealedKeyMatches, wellFormed } from './ecies.ts';
 import { hash32, quoteRequestSchema, timestamp, type Terms } from './schemas.ts';
 
 export const boardAbi = parseAbi([
   'event Committed(bytes32 indexed orderId, address indexed seller, address indexed buyer, bytes32 commitment, uint64 deliverBy)',
   'event Delivered(bytes32 indexed orderId, bytes ciphertext, bytes32 ciphertextHash, uint64 at, bool late)',
   'event KeyRevealed(bytes32 indexed orderId, bytes32 ephemeralPrivKey)',
+  'event DecryptionProof(bytes32 indexed orderId, bytes sharedPoint, bytes proof)',
   'function orders(bytes32) view returns (address seller, address buyer, bytes32 commitment, uint64 deliverBy, uint64 committedAt, uint64 deliveredAt, bytes32 ciphertextHash, bool revealed)',
   'function commit(bytes32 orderId, address seller, address buyer, bytes32 commitment, uint64 deliverBy, bytes sellerSig)',
   'function deliver(bytes32 orderId, bytes ciphertext, bytes sellerSig)',
   'function revealKey(bytes32 orderId, bytes32 ephemeralPrivKey, bytes sellerSig)',
-  'error BadSignature()', 'error BadInput()', 'error AlreadyCommitted()', 'error NotCommitted()', 'error AlreadyDelivered()', 'error NotDelivered()', 'error AlreadyRevealed()',
+  'function submitDecryptionProof(bytes32 orderId, bytes sharedPoint, bytes proof, bytes buyerSig)',
+  'error AlreadyProven()', 'error BadSignature()', 'error BadInput()', 'error AlreadyCommitted()', 'error NotCommitted()', 'error AlreadyDelivered()', 'error NotDelivered()', 'error AlreadyRevealed()',
 ]);
 
 export const orderIdOf = (flowId: string): Hex => keccak256(stringToBytes(flowId));
@@ -21,6 +24,7 @@ export interface BoardDomain { chainId: number; address: Address }
 export interface CommitMsg { orderId: Hex; seller: Address; buyer: Address; commitment: Hex; deliverBy: number }
 export interface DeliverMsg { orderId: Hex; ciphertext: Hex }
 export interface RevealMsg { orderId: Hex; ephemeralPrivKey: Hex }
+export interface ProofMsg extends SharedProof { orderId: Hex }
 
 const domainOf = (d: BoardDomain) => ({ name: 'DeliveryBoard', version: '1', chainId: d.chainId, verifyingContract: d.address }) as const;
 export const commitTyped = (d: BoardDomain, m: CommitMsg) => ({
@@ -38,11 +42,17 @@ export const revealTyped = (d: BoardDomain, m: RevealMsg) => ({
   types: { RevealKey: [{ name: 'orderId', type: 'bytes32' }, { name: 'ephemeralPrivKey', type: 'bytes32' }] } as const,
   message: { orderId: m.orderId, ephemeralPrivKey: m.ephemeralPrivKey },
 });
+export const proofTyped = (d: BoardDomain, m: ProofMsg) => ({
+  domain: domainOf(d), primaryType: 'DecryptionProof' as const,
+  types: { DecryptionProof: [{ name: 'orderId', type: 'bytes32' }, { name: 'sharedPointHash', type: 'bytes32' }, { name: 'proofHash', type: 'bytes32' }] } as const,
+  message: { orderId: m.orderId, sharedPointHash: keccak256(m.sharedPoint), proofHash: keccak256(m.proof) },
+});
+export const signProof = (a: LocalAccount, d: BoardDomain, m: ProofMsg): Promise<Hex> => a.signTypedData(proofTyped(d, m));
 export const signCommit = (a: LocalAccount, d: BoardDomain, m: CommitMsg): Promise<Hex> => a.signTypedData(commitTyped(d, m));
 export const signDeliver = (a: LocalAccount, d: BoardDomain, m: DeliverMsg): Promise<Hex> => a.signTypedData(deliverTyped(d, m));
 export const signReveal = (a: LocalAccount, d: BoardDomain, m: RevealMsg): Promise<Hex> => a.signTypedData(revealTyped(d, m));
 
-type Typed = ReturnType<typeof commitTyped> | ReturnType<typeof deliverTyped> | ReturnType<typeof revealTyped>;
+type Typed = ReturnType<typeof commitTyped> | ReturnType<typeof deliverTyped> | ReturnType<typeof revealTyped> | ReturnType<typeof proofTyped>;
 export async function signedBy(signer: Address, typed: Typed, signature: Hex): Promise<boolean> {
   try {
     return isAddressEqual(await recoverTypedDataAddress({ ...(typed as ReturnType<typeof commitTyped>), signature }), signer);
@@ -56,7 +66,8 @@ interface Seen { orderId: Hex; tx: Hex | null; /** Block time, unix seconds. */ 
 export type BoardEvent =
   | (Seen & { kind: 'committed'; seller: Address; buyer: Address; commitment: Hex; deliverBy: number })
   | (Seen & { kind: 'delivered'; ciphertext: Hex; ciphertextHash: Hex; late: boolean })
-  | (Seen & { kind: 'revealed'; ephemeralPrivKey: Hex });
+  | (Seen & { kind: 'revealed'; ephemeralPrivKey: Hex })
+  | (Seen & { kind: 'proved' } & SharedProof);
 
 export interface BoardReader extends BoardDomain {
   /** True for the in-memory board used offline. */
@@ -71,6 +82,7 @@ export interface BoardRelay extends BoardReader {
   commit(m: CommitMsg, sig: Hex): Promise<BoardEvent>;
   deliver(m: DeliverMsg, sig: Hex): Promise<BoardEvent>;
   reveal(m: RevealMsg, sig: Hex): Promise<BoardEvent>;
+  prove(m: ProofMsg, sig: Hex): Promise<BoardEvent>;
 }
 
 /** What the seller commits to before payment. Bound to one order by the signed on-chain commitment; the nonce keeps it unguessable. */
@@ -95,21 +107,38 @@ export function checkPayload(payload: unknown, terms: Pick<Terms, 'sku' | 'selle
   return bad;
 }
 
-export interface PublicCheck { keyMatches: boolean; decrypted: boolean; payload: unknown; payloadHash: Hex | null; commitmentMatch: boolean; schemaValid: boolean; reasons: string[] }
-/** Opens a delivery with a revealed key and checks it against the pre-payment commitment. No private key of anyone is needed. */
-export function verifyPublicly(i: { orderId: Hex; ciphertext: Hex; ephemeralPrivKey: Hex; buyer: Address; buyerPubKey: Hex; commitment: Hex; terms: Pick<Terms, 'sku' | 'sellerId' | 'requestHash'>; deliveredAt: number }): PublicCheck {
-  const out: PublicCheck = { keyMatches: revealedKeyMatches(i.ciphertext, i.ephemeralPrivKey), decrypted: false, payload: null, payloadHash: null, commitmentMatch: false, schemaValid: false, reasons: [] };
+export interface PublicCheck { by: 'seller reveal' | 'buyer proof' | 'malformed posting'; valid: boolean; decrypted: boolean; payload: unknown; payloadHash: Hex | null; commitmentMatch: boolean; schemaValid: boolean; reasons: string[] }
+export interface PublicInput {
+  orderId: Hex; ciphertext: Hex; buyer: Address; buyerPubKey: Hex; commitment: Hex; terms: Pick<Terms, 'sku' | 'sellerId' | 'requestHash'>; deliveredAt: number;
+  ephemeralPrivKey?: Hex;
+  shared?: SharedProof;
+}
+/**
+ * Opens a delivery from public data and checks it against the pre-payment commitment. No private key of the buyer or the
+ * seller is needed: a valid buyer proof is used first, then the seller's revealed key. `valid` says whether the opening
+ * itself holds; only then do the other results mean anything.
+ */
+export function verifyPublicly(i: PublicInput): PublicCheck {
+  const out: PublicCheck = { by: 'seller reveal', valid: false, decrypted: false, payload: null, payloadHash: null, commitmentMatch: false, schemaValid: false, reasons: [] };
   if (!pubKeyMatches(i.buyerPubKey, i.buyer)) return { ...out, reasons: ['buyer public key does not belong to the buyer address'] };
-  if (!out.keyMatches) return { ...out, reasons: ['the revealed key is not the one this ciphertext was made with'] };
+  if (!wellFormed(i.ciphertext, i.orderId)) return { ...out, by: 'malformed posting', valid: true, reasons: ['the posting is not a delivery ciphertext for this order'] };
+  const proved = i.shared !== undefined && decryptionProofValid(i.ciphertext, i.orderId, i.buyerPubKey, i.shared);
+  const revealed = i.ephemeralPrivKey !== undefined && revealedKeyMatches(i.ciphertext, i.ephemeralPrivKey);
+  out.by = proved || (i.shared && !revealed) ? 'buyer proof' : 'seller reveal';
+  if (!proved && !revealed) {
+    return { ...out, reasons: [...(i.shared ? ['the decryption proof does not hold'] : []), ...(i.ephemeralPrivKey ? ['the revealed key is not the one this ciphertext was made with'] : [])] };
+  }
+  out.valid = true;
   try {
-    out.payload = JSON.parse(decryptWithRevealedKey(i.ciphertext, i.orderId, i.ephemeralPrivKey, i.buyerPubKey));
+    out.payload = JSON.parse(proved ? decryptWithSharedPoint(i.ciphertext, i.orderId, i.shared!.sharedPoint) : decryptWithRevealedKey(i.ciphertext, i.orderId, i.ephemeralPrivKey!, i.buyerPubKey));
     out.decrypted = true;
   } catch {
     return { ...out, reasons: ['the ciphertext does not decrypt to JSON for this buyer'] };
   }
   out.payloadHash = hashCanonical(out.payload);
   out.commitmentMatch = out.payloadHash === i.commitment.toLowerCase();
-  out.reasons = [...(out.commitmentMatch ? [] : ['payload hash is not the committed one']), ...checkPayload(out.payload, i.terms, i.deliveredAt * 1000)];
-  out.schemaValid = checkPayload(out.payload, i.terms, i.deliveredAt * 1000).length === 0;
+  const schema = checkPayload(out.payload, i.terms, i.deliveredAt * 1000);
+  out.schemaValid = schema.length === 0;
+  out.reasons = [...(out.commitmentMatch ? [] : ['payload hash is not the committed one']), ...schema];
   return out;
 }

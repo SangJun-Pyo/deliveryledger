@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { isAddressEqual, type Address, type Hex } from 'viem';
 import { z } from 'zod';
 import {
-  deliveryAttemptSchema, hash32, hashCanonical, orderIdOf, termsSchema, verifyCanonical, verifyPublicly,
-  type BoardEvent, type BuyerEvent, type PublicCheck, type ReceiptBody, type Terms, type SellerEvent, type SignedReceipt,
+  deliveryAttemptSchema, hash32, hashCanonical, orderIdOf, termsSchema, verifyCanonical, verifyPublicly, wellFormed,
+  type BoardEvent, type BuyerEvent, type PublicCheck, type PublicInput, type ReceiptBody, type Terms, type SellerEvent, type SignedReceipt,
 } from '@dl/shared';
 import { HspBlockedError, SETTLED, TERMINAL, findAll, type HspClient, type PaymentStatus } from '@dl/hsp';
 import type { Db } from './db.ts';
@@ -295,7 +295,10 @@ export class Ledger {
 
   /** What anyone can establish about the posted content from public data. A reveal that does not fit the ciphertext opens nothing. */
   private opening(id: string): Opening | null {
-    const { reveal } = this.boardRows(id);
+    const { delivery, proof, reveal } = this.boardRows(id);
+    if (!delivery) return null;
+    if (!wellFormed(delivery.ciphertext_hex, orderIdOf(id))) return { by: 'malformed posting', commitmentMatch: false, schemaValid: false };
+    if (proof?.proof_valid === 1) return { by: 'buyer proof', commitmentMatch: proof.commitment_match === 1, schemaValid: proof.schema_valid === 1 };
     return reveal?.key_matches === 1 ? { by: 'seller reveal', commitmentMatch: reveal.commitment_match === 1, schemaValid: reveal.schema_valid === 1 } : null;
   }
 
@@ -350,14 +353,15 @@ export class Ledger {
     }
     return this.flowByBoardId.get(orderId) ?? null;
   }
-  boardRows(id: string): { commitment: Record<string, any> | null; delivery: Record<string, any> | null; reveal: Record<string, any> | null } {
+  boardRows(id: string): { commitment: Record<string, any> | null; delivery: Record<string, any> | null; reveal: Record<string, any> | null; proof: Record<string, any> | null } {
     const one = (table: string) => (this.db.prepare(`SELECT * FROM ${table} WHERE order_id = ?`).get(id) as Record<string, any> | undefined) ?? null;
-    return { commitment: one('board_commitments'), delivery: one('board_deliveries'), reveal: one('board_reveals') };
+    return { commitment: one('board_commitments'), delivery: one('board_deliveries'), reveal: one('board_reveals'), proof: one('board_proofs') };
   }
   boardSeen(id: string, kind: BoardEvent['kind']): { tx: string | null; at: string } | null {
     const b = this.boardRows(id);
     if (kind === 'committed') return b.commitment && { tx: b.commitment.commit_tx, at: b.commitment.committed_at };
     if (kind === 'delivered') return b.delivery && { tx: b.delivery.deliver_tx, at: b.delivery.delivered_at };
+    if (kind === 'proved') return b.proof && { tx: b.proof.proof_tx, at: b.proof.proved_at };
     return b.reveal && { tx: b.reveal.reveal_tx, at: b.reveal.revealed_at };
   }
 
@@ -383,9 +387,17 @@ export class Ledger {
         if (n) this.note(id, 'BOARD_DELIVERED', { tx: e.tx, simulated });
         return;
       }
-      if (!b.delivery || b.reveal) return;
-      const v = this.openDelivery(id, e.ephemeralPrivKey);
-      this.db.prepare('INSERT OR IGNORE INTO board_reveals VALUES (?,?,?,?,?,?,?,?,?)').run(id, e.ephemeralPrivKey, e.tx, at, Number(v.keyMatches), v.payloadHash, Number(v.commitmentMatch), Number(v.schemaValid), sim);
+      if (!b.delivery) return;
+      if (e.kind === 'proved') {
+        if (b.proof) return;
+        const v = this.openDelivery(id, { shared: { sharedPoint: e.sharedPoint, proof: e.proof } });
+        this.db.prepare('INSERT INTO board_proofs VALUES (?,?,?,?,?,?,?,?,?,?)').run(id, e.sharedPoint, e.proof, e.tx, at, Number(v.by === 'buyer proof' && v.valid), v.payloadHash, Number(v.commitmentMatch), Number(v.schemaValid), sim);
+        this.note(id, 'BOARD_PROOF', { tx: e.tx, simulated, valid: v.valid, commitmentMatch: v.commitmentMatch, schemaValid: v.schemaValid });
+        return;
+      }
+      if (b.reveal) return;
+      const v = this.openDelivery(id, { ephemeralPrivKey: e.ephemeralPrivKey });
+      this.db.prepare('INSERT OR IGNORE INTO board_reveals VALUES (?,?,?,?,?,?,?,?,?)').run(id, e.ephemeralPrivKey, e.tx, at, Number(v.by === 'seller reveal' && v.valid), v.payloadHash, Number(v.commitmentMatch), Number(v.schemaValid), sim);
       this.note(id, 'BOARD_REVEALED', { tx: e.tx, simulated, commitmentMatch: v.commitmentMatch, schemaValid: v.schemaValid });
     })();
     this.reconcile(id);
@@ -393,19 +405,21 @@ export class Ledger {
   setBoardSeen(unixSeconds: number): void {
     this.setMeta('board:seen', String(unixSeconds * 1000));
   }
-  private openDelivery(id: string, ephemeralPrivKey: Hex): PublicCheck {
+  private openDelivery(id: string, key: Pick<PublicInput, 'ephemeralPrivKey' | 'shared'>): PublicCheck {
     const b = this.boardRows(id);
     const { terms } = this.boardOrder(id)!;
     return verifyPublicly({
-      orderId: orderIdOf(id), ciphertext: b.delivery!.ciphertext_hex, ephemeralPrivKey, buyer: this.c.buyer, buyerPubKey: terms.buyerPubKey ?? '0x',
+      orderId: orderIdOf(id), ciphertext: b.delivery!.ciphertext_hex, ...key, buyer: this.c.buyer, buyerPubKey: terms.buyerPubKey ?? '0x',
       commitment: b.commitment!.commitment, terms, deliveredAt: Date.parse(b.delivery!.delivered_at) / 1000,
     });
   }
-  /** The public verifier: revealed key + on-chain ciphertext + buyer public key. No private keys. */
+  /** The public verifier: revealed key or buyer proof + on-chain ciphertext + buyer public key. No private keys. */
   publicCheck(id: string): (PublicCheck & { commitment: string; ciphertextHash: string }) | null {
     const b = this.boardRows(id);
-    if (!b.reveal || !b.delivery || !b.commitment) return null;
-    return { ...this.openDelivery(id, b.reveal.ephemeral_priv), commitment: b.commitment.commitment, ciphertextHash: b.delivery.ciphertext_hash };
+    if (!b.delivery || !b.commitment) return null;
+    const key = { ...(b.reveal ? { ephemeralPrivKey: b.reveal.ephemeral_priv as Hex } : {}), ...(b.proof ? { shared: { sharedPoint: b.proof.shared_point as Hex, proof: b.proof.proof as Hex } } : {}) };
+    if (!b.reveal && !b.proof && this.opening(id)?.by !== 'malformed posting') return null;
+    return { ...this.openDelivery(id, key), commitment: b.commitment.commitment, ciphertextHash: b.delivery.ciphertext_hash };
   }
   /** Buyers whose complaint is not supported by what was posted. A pattern is a reason to look. */
   buyers(): { address: string; orders: number; claimsNotSupported: number; escalation: 'REFER_TO_REVIEW' | null }[] {

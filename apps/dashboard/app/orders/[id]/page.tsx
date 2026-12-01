@@ -25,6 +25,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (board.commitment) steps.push({ at: board.commitment.committed_at, who: 'HSK Chain', title: 'Seller committed to the payload', body: boardTx(board.commitment.commit_tx, board.commitment.simulated) });
   if (board.delivery) steps.push({ at: board.delivery.delivered_at, who: 'HSK Chain', title: `Encrypted delivery posted${board.delivery.late ? ' (after deliverBy)' : ''}`, body: boardTx(board.delivery.deliver_tx, board.delivery.simulated) });
   if (board.reveal) steps.push({ at: board.reveal.revealed_at, who: 'HSK Chain', title: 'Seller revealed the delivery key', body: boardTx(board.reveal.reveal_tx, board.reveal.simulated) });
+  if (board.proof) steps.push({ at: board.proof.proved_at, who: 'HSK Chain', title: 'Buyer proved what the ciphertext decrypts to', body: boardTx(board.proof.proof_tx, board.proof.simulated) });
   const before = board.commitment && p.settled_at ? Math.round((Date.parse(p.settled_at) - Date.parse(board.commitment.committed_at)) / 1000) : null;
 
   steps.push({
@@ -109,10 +110,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 <div><dt className="font-semibold">Commitment</dt><dd>{board.commitment ? <>{boardTx(board.commitment.commit_tx, board.commitment.simulated)}<div className="text-muted">{time(board.commitment.committed_at)}{before !== null && (before >= 0 ? `, ${before} s before the payment settled` : `, ${-before} s after the payment settled`)}</div></> : 'none'}</dd></div>
                 <div><dt className="font-semibold">Deliver by</dt><dd>{time(board.commitment?.deliver_by)}</dd></div>
                 <div><dt className="font-semibold">Delivery</dt><dd>{board.delivery ? <>{boardTx(board.delivery.deliver_tx, board.delivery.simulated)}<div className="text-muted">{time(board.delivery.delivered_at)}, {board.delivery.late ? 'late' : 'on time'}</div></> : ['NON_DELIVERY_PROVEN', 'NOT_POSTED_BY_DEADLINE'].includes(v?.verdict) ? 'none by the deadline' : 'none yet'}</dd></div>
-                <div><dt className="font-semibold">Key reveal</dt><dd>{board.reveal ? boardTx(board.reveal.reveal_tx, board.reveal.simulated) : 'none'}</dd></div>
+                <div><dt className="font-semibold">Buyer decryption proof</dt><dd>{board.proof ? <>{boardTx(board.proof.proof_tx, board.proof.simulated)}{!board.proof.proof_valid && <div>does not hold</div>}</> : 'none'}</dd></div>
+                <div><dt className="font-semibold">Seller key reveal</dt><dd>{board.reveal ? boardTx(board.reveal.reveal_tx, board.reveal.simulated) : 'none'}</dd></div>
                 {d.v1 && <div><dt className="font-semibold">Without the chain witness (rule version 1)</dt><dd>{VERDICTS[d.v1.verdict]?.label ?? d.v1.verdict}</dd></div>}
               </dl>
-              {board.delivery && <VerifyPublicly id={id} revealed={!!board.reveal} />}
+              {board.delivery && <VerifyPublicly id={id} revealed={!!board.reveal || !!board.proof || v?.verdict === 'COMMITTED_PAYLOAD_MISMATCH'} />}
             </div>
           )}
           <div className="card space-y-3 p-5">

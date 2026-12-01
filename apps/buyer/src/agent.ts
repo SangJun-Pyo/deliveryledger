@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { isAddressEqual, keccak256, type Hex, type LocalAccount } from 'viem';
 import {
-  address, checkPayload, decryptAsBuyer, hash32, hashCanonical, orderIdOf, signCanonical, termsSchema,
+  address, checkPayload, decryptAsBuyer, hash32, hashCanonical, orderIdOf, proveDecryption, signCanonical, signProof, termsSchema, wellFormed,
   type BoardReader, type BuyerEvent, type LedgerClient, type QuoteRequest, type ReceiptBody, type SignedReceipt, type Terms,
 } from '@dl/shared';
 import { SETTLED, payOrder, pollPayment, rawCap, requireUsableChain, type ApprovalRequest, type HspClient, type LogFn } from '@dl/hsp';
@@ -65,7 +65,7 @@ export interface OrderRecord {
   payloadHash?: `0x${string}`;
   receipt?: SignedReceipt;
   falseClaim?: boolean;
-  board?: { fromBlock: number; commitTx: Hex | null; deliveryTx?: Hex | null; ciphertextHash?: Hex; commitmentMatched?: boolean };
+  board?: { fromBlock: number; commitTx: Hex | null; deliveryTx?: Hex | null; ciphertextHash?: Hex; commitmentMatched?: boolean; proofTx?: Hex | null };
   reason?: string;
 }
 
@@ -295,6 +295,7 @@ export class BuyerAgent {
       this.o.log({ kind: 'delivery', simulated: r.simulated, key: r.key, flowId: r.flowId, payload, reasons });
       this.save(r);
       await this.event(r, 'BOARD_DELIVERY_READ', { tx: d.tx, ciphertextHash: r.board!.ciphertextHash, commitmentMatched: r.board!.commitmentMatched, reasons });
+      if (r.outcome !== 'DELIVERED' && r.reporting) await this.proveMismatch(r, d.ciphertext, orderId);
       // A complaint must clearly postdate the delivery it is about.
       if (r.outcome !== 'DELIVERED' || r.falseClaim) await sleep(d.at * 1000 + skew + 1500 - Date.now());
     }
@@ -308,6 +309,22 @@ export class BuyerAgent {
     r.receipt = { ...body, buyerSig: await signCanonical(this.o.account, body) };
     r.stage = 'signed';
     this.save(r);
+  }
+
+  /** Publishes the ECDH point of this one delivery with a proof, so that anyone can see what was posted. The seller is not needed. */
+  private async proveMismatch(r: OrderRecord, ciphertext: Hex, orderId: Hex) {
+    const { board, account } = this.o;
+    if (!wellFormed(ciphertext, orderId)) return; // visible to everyone already, and proving it could expose another delivery
+    try {
+      const m = { orderId, ...proveDecryption(ciphertext, orderId, board!.privateKey) };
+      const sent = await this.o.ledger.request<{ txHash: Hex | null }>('/relay/proof', { flowId: r.flowId, sharedPoint: m.sharedPoint, proof: m.proof, buyerSig: await signProof(account, board!.reader, m) });
+      r.board!.proofTx = sent.txHash;
+      this.save(r);
+      await this.event(r, 'BOARD_PROOF', { tx: sent.txHash });
+    } catch (e) {
+      // The signed complaint still goes out; the proof can be sent later.
+      this.o.log({ kind: 'board_error', simulated: r.simulated, key: r.key, error: e instanceof Error ? e.message.split('\n')[0] : String(e) });
+    }
   }
 
   private async receive(r: OrderRecord) {

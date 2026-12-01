@@ -49,8 +49,8 @@ export function Recompute({ bundle, ledgerHash, anchoredHash, frozen }: { bundle
   );
 }
 
-interface Check { keyMatches: boolean; decrypted: boolean; payload: unknown; payloadHash: string | null; commitment: string; commitmentMatch: boolean; schemaValid: boolean; reasons: string[]; chainMatches: boolean | null }
-/** Runs the public verifier: revealed key + on-chain ciphertext + buyer public key. No private key is involved. */
+interface Check { by: string; valid: boolean; decrypted: boolean; payload: unknown; payloadHash: string | null; commitment: string; commitmentMatch: boolean; schemaValid: boolean; reasons: string[]; chainMatches: boolean | null }
+/** Runs the public verifier: buyer proof or revealed key + on-chain ciphertext + buyer public key. No private key is involved. */
 export function VerifyPublicly({ id, revealed }: { id: string; revealed: boolean }) {
   const [state, setState] = useState<{ check?: Check; error?: string; busy?: boolean }>({});
   const run = async () => {
@@ -70,12 +70,14 @@ export function VerifyPublicly({ id, revealed }: { id: string; revealed: boolean
   return (
     <div className="space-y-3">
       <button className="btn" onClick={run} disabled={!revealed || state.busy}>{state.busy ? 'Verifying…' : 'Verify publicly'}</button>
-      {!revealed && <p className="text-sm text-muted">The content is readable by the buyer only. Anyone can verify it once the seller reveals the key.</p>}
+      {!revealed && <p className="text-sm text-muted">The content is readable by the buyer only. Anyone can verify it once the buyer proves its decryption or the seller reveals the key.</p>}
       {state.error && <p className="text-sm">{state.error}</p>}
       {c && (
         <div className="space-y-2 text-sm" aria-live="polite">
           {c.chainMatches !== null && line(c.chainMatches, 'Ciphertext and commitment match the contract', 'Records differ from the contract')}
-          {line(c.keyMatches, 'Revealed key belongs to this ciphertext', 'Revealed key does not belong to this ciphertext')}
+          {c.by === 'malformed posting' ? line(false, '', 'The posting is not a delivery ciphertext for this order') : c.by === 'buyer proof'
+            ? line(c.valid, 'Buyer proof holds: this is what the ciphertext decrypts to', 'Buyer proof does not hold')
+            : line(c.valid, 'Revealed key belongs to this ciphertext', 'Revealed key does not belong to this ciphertext')}
           {line(c.commitmentMatch, 'Payload hash matches the commitment', 'Payload hash does not match the commitment')}
           {line(c.schemaValid, 'Payload fits the terms', 'Payload does not fit the terms')}
           {c.reasons.length > 0 && <p className="text-muted">{c.reasons.join('; ')}</p>}

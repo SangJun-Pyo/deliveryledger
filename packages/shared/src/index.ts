@@ -3,6 +3,7 @@ export * from './sig.ts';
 export * from './schemas.ts';
 export * from './env.ts';
 export * from './events.ts';
+export * from './dleq.ts';
 export * from './ecies.ts';
 export * from './board.ts';
 export * from './board-chain.ts';

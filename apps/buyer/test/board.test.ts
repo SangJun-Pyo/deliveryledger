@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { LedgerClient, MemoryBoard, encryptFor, newEphemeralKey, orderIdOf, publicKeyOf, signCommit, signDeliver, signReveal, type BoardOrder } from '@dl/shared';
+import { LedgerClient, MemoryBoard, encryptFor, newEphemeralKey, orderIdOf, proveDecryption, publicKeyOf, signProof, signCommit, signDeliver, signReveal, type BoardOrder } from '@dl/shared';
 import { MockHspClient } from '@dl/hsp';
 import { SimulatedForwarder, buildSeller, type SellerIdentity } from '@dl/seller';
 import { BoardWatcher, Ledger, Relay, buildLedgerApp, openDb } from '@dl/ledger';
@@ -94,7 +94,7 @@ describe('chain witness', () => {
     expect((w.ledger.getOrder(r.flowId!) as any).v1.verdict).toBe('NON_DELIVERY_SUSPECTED');
     expect(w.ledger.buyers()[0]).toMatchObject({ claimsNotSupported: 1, escalation: null });
   });
-  it('garbage: dispute, reveal, public proof; no reveal without a dispute', async () => {
+  it('garbage: the buyer proves the mismatch without the seller; no reveal without a dispute', async () => {
     const w = await world();
     const reveal = (id: string) => fetch(`${w.sellerUrl}/disputes/${id}/reveal`, { method: 'POST' });
     const ok = await w.buy();
@@ -103,11 +103,30 @@ describe('chain witness', () => {
     const r = await w.buy({ key: 'k2', demoFault: 'garbage' });
     await w.settle();
     expect(r.receipt).toMatchObject({ outcome: 'INVALID_DELIVERY', commitmentMatched: false });
+    expect((await fetch(`${w.ledgerUrl}/cases/${ok.flowId}/verify`)).status).toBe(409);
+    expect((w.ledger.getOrder(r.flowId!) as any).board).toMatchObject({ reveal: null, proof: { proof_valid: 1, commitment_match: 0 } });
+    expect((await reveal(r.flowId!)).status).toBe(409);
+    expect(w.verdict(r.flowId!)).toBe('COMMITTED_PAYLOAD_MISMATCH');
+    expect(await (await fetch(`${w.ledgerUrl}/cases/${r.flowId}/verify`)).json()).toMatchObject({ by: 'buyer proof', valid: true, decrypted: true, commitmentMatch: false, chainMatches: true });
+  });
+  it('without the proof the same case stays disputed', async () => {
+    const w = await world();
+    vi.spyOn(w.board, 'prove').mockRejectedValue(new Error('down'));
+    const r = await w.buy({ demoFault: 'garbage' });
+    await w.settle();
     expect(w.verdict(r.flowId!)).toBe('POSTED_ONCHAIN_DISPUTED');
     expect((await fetch(`${w.ledgerUrl}/cases/${r.flowId}/verify`)).status).toBe(409);
-    expect((await reveal(r.flowId!)).status).toBe(200);
-    expect(w.verdict(r.flowId!)).toBe('COMMITTED_PAYLOAD_MISMATCH');
-    expect(await (await fetch(`${w.ledgerUrl}/cases/${r.flowId}/verify`)).json()).toMatchObject({ keyMatches: true, decrypted: true, commitmentMatch: false, chainMatches: true });
+  });
+  it('a proof made with another key changes nothing', async () => {
+    const w = await world();
+    vi.spyOn(w.board, 'prove').mockRejectedValueOnce(new Error('down'));
+    const r = await w.buy({ demoFault: 'garbage' });
+    const d = (w.ledger.getOrder(r.flowId!) as any).board.delivery;
+    const orderId = orderIdOf(r.flowId!);
+    const m = { orderId, ...proveDecryption(d.ciphertext_hex, orderId, generatePrivateKey()) };
+    expect((await w.relay('proof', { flowId: r.flowId, sharedPoint: m.sharedPoint, proof: m.proof, buyerSig: await signProof(stranger, w.board, m) })).status).toBe(422);
+    expect((await w.relay('proof', { flowId: r.flowId, sharedPoint: m.sharedPoint, proof: m.proof, buyerSig: await signProof(buyer, w.board, m) })).status).toBe(200);
+    expect(w.verdict(r.flowId!)).toBe('POSTED_ONCHAIN_DISPUTED');
   });
   it('a buyer lying about a valid delivery is answered by a reveal', async () => {
     const w = await world();

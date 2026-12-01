@@ -2,7 +2,8 @@
 pragma solidity ^0.8.28;
 
 /// @notice Public witness of deliveries. A seller commits to a payload before payment and posts it encrypted afterwards.
-/// Every action carries the seller's EIP-712 signature, so whoever relays it pays gas but cannot forge it.
+/// Every action carries the EIP-712 signature of its author (the seller, or the buyer for a decryption proof), so
+/// whoever relays it pays gas but cannot forge it.
 contract DeliveryBoard {
     struct Order {
         address seller;
@@ -17,12 +18,15 @@ contract DeliveryBoard {
 
     /// @dev orderId = keccak256(flowId)
     mapping(bytes32 => Order) public orders;
+    mapping(bytes32 => bool) public proofSubmitted;
 
     event Committed(
         bytes32 indexed orderId, address indexed seller, address indexed buyer, bytes32 commitment, uint64 deliverBy
     );
     event Delivered(bytes32 indexed orderId, bytes ciphertext, bytes32 ciphertextHash, uint64 at, bool late);
     event KeyRevealed(bytes32 indexed orderId, bytes32 ephemeralPrivKey);
+
+    event DecryptionProof(bytes32 indexed orderId, bytes sharedPoint, bytes proof);
 
     error BadSignature();
     error BadInput();
@@ -31,11 +35,14 @@ contract DeliveryBoard {
     error AlreadyDelivered();
     error NotDelivered();
     error AlreadyRevealed();
+    error AlreadyProven();
 
     bytes32 public constant COMMIT_TYPEHASH =
         keccak256("Commit(bytes32 orderId,address seller,address buyer,bytes32 commitment,uint64 deliverBy)");
     bytes32 public constant DELIVER_TYPEHASH = keccak256("Deliver(bytes32 orderId,bytes32 ciphertextHash)");
     bytes32 public constant REVEAL_TYPEHASH = keccak256("RevealKey(bytes32 orderId,bytes32 ephemeralPrivKey)");
+    bytes32 public constant PROOF_TYPEHASH =
+        keccak256("DecryptionProof(bytes32 orderId,bytes32 sharedPointHash,bytes32 proofHash)");
     uint256 private constant HALF_N = 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0;
 
     bytes32 public immutable DOMAIN_SEPARATOR;
@@ -95,6 +102,24 @@ contract DeliveryBoard {
         _check(keccak256(abi.encode(REVEAL_TYPEHASH, orderId, ephemeralPrivKey)), o.seller, sellerSig);
         o.revealed = true;
         emit KeyRevealed(orderId, ephemeralPrivKey);
+    }
+
+    /// @dev Records the buyer's shared point and its DLEQ proof. The proof is verified off-chain, by anyone.
+    function submitDecryptionProof(
+        bytes32 orderId,
+        bytes calldata sharedPoint,
+        bytes calldata proof,
+        bytes calldata buyerSig
+    ) external {
+        Order storage o = orders[orderId];
+        if (o.deliveredAt == 0) revert NotDelivered();
+        if (proofSubmitted[orderId]) revert AlreadyProven();
+        if (sharedPoint.length != 65 || proof.length != 64) revert BadInput();
+        _check(
+            keccak256(abi.encode(PROOF_TYPEHASH, orderId, keccak256(sharedPoint), keccak256(proof))), o.buyer, buyerSig
+        );
+        proofSubmitted[orderId] = true;
+        emit DecryptionProof(orderId, sharedPoint, proof);
     }
 
     function _check(bytes32 structHash, address signer, bytes calldata sig) private view {

@@ -1,4 +1,4 @@
-// T1 legit resale, T2 non-delivery, T3 observation gap, and with the DeliveryBoard T4 false buyer claim, T5 garbage + reveal. Starts ledger + seller in-process, buys, prints what was recorded.
+// T1 legit resale, T2 non-delivery, T3 observation gap, and with the DeliveryBoard T4 false buyer claim, T5 garbage + buyer proof. Starts ledger + seller in-process, buys, prints what was recorded.
 // A rerun with the same --run name resumes: finished orders are skipped and nothing is paid twice.
 //   pnpm demo:hero [-- --run NAME]   real HSP; with HSP_MODE=mock payments are SIMULATED and board transactions are real
 //   pnpm demo:hero -- --external     use running services (LEDGER_URL, SELLER_URL) instead of starting them
@@ -11,7 +11,7 @@ import { redactSecrets } from '@dl/shared';
 import { createBuyer, createContext, preflight, startLedger, startSeller } from './lib/services.ts';
 
 const REQUEST = 'How much KES does the recipient get if I send 500 USD to Kenya?';
-interface Hero { name: string; sellerId: string; demoFault: 'none' | 'fail' | 'garbage'; reporting: boolean; falseClaim?: boolean; reveal?: boolean }
+interface Hero { name: string; sellerId: string; demoFault: 'none' | 'fail' | 'garbage'; reporting: boolean; falseClaim?: boolean; reveal?: boolean; proof?: boolean }
 const V1_HEROES: Hero[] = [
   { name: 'T1', sellerId: 'vendor-alpha', demoFault: 'none', reporting: true },
   { name: 'T2', sellerId: 'vendor-gamma', demoFault: 'fail', reporting: true },
@@ -20,7 +20,7 @@ const V1_HEROES: Hero[] = [
 const BOARD_HEROES: Hero[] = [
   ...V1_HEROES,
   { name: 'T4', sellerId: 'vendor-alpha', demoFault: 'none', reporting: true, falseClaim: true, reveal: true },
-  { name: 'T5', sellerId: 'vendor-gamma', demoFault: 'garbage', reporting: true, reveal: true },
+  { name: 'T5', sellerId: 'vendor-gamma', demoFault: 'garbage', reporting: true, proof: true },
 ];
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const EXPECTED_V1: Record<string, string> = { T1: 'COMPLETED', T2: 'NON_DELIVERY_SUSPECTED', T3: 'INSUFFICIENT_EVIDENCE' };
@@ -112,11 +112,11 @@ async function main() {
       console.log(`   attempts ${a.map((x) => x.http_status ?? x.error).join(', ') || 'none'}  receipt ${r ? `${r.outcome} sig ${r.sig_valid ? 'valid' : 'INVALID'}` : 'none'}`);
       const v = d.verdict as Row | null;
       const anchors = d.anchors as Row[];
-      const b = d.board as { commitment: Row | null; delivery: Row | null; reveal: Row | null };
+      const b = d.board as { commitment: Row | null; delivery: Row | null; reveal: Row | null; proof: Row | null };
       const v1 = d.v1 as { verdict: string } | null;
       if (c.board) {
         const tag = boardReal ? 'REAL, HSK testnet' : 'SIMULATED';
-        console.log(`   board (${tag}) commit ${b.commitment?.commit_tx ?? (b.commitment ? 'yes' : 'none')}  deliver ${b.delivery?.deliver_tx ?? (b.delivery ? 'yes' : 'none')}  reveal ${b.reveal?.reveal_tx ?? (b.reveal ? 'yes' : 'none')}`);
+        console.log(`   board (${tag}) commit ${b.commitment?.commit_tx ?? (b.commitment ? 'yes' : 'none')}  deliver ${b.delivery?.deliver_tx ?? (b.delivery ? 'yes' : 'none')}  reveal ${b.reveal?.reveal_tx ?? (b.reveal ? 'yes' : 'none')}  proof ${b.proof?.proof_tx ?? (b.proof ? 'yes' : 'none')}`);
         console.log(`   rule version 1 would say ${v1?.verdict}`);
       }
       console.log(`   verdict ${v?.verdict ?? 'none'} ${v?.flags_json ?? ''}  anchor ${anchors[0]?.tx_hash ?? (anchors.length ? 'on-chain, tx unavailable' : 'none')}`);
@@ -139,6 +139,7 @@ async function main() {
         if (h.name === 'T4') need(r?.outcome === 'NOT_DELIVERED' && (d.order as Row).induced_false_claim === 1, 'expected a demo-induced false claim');
         if (h.name === 'T4') need(String(v?.flags_json).includes('BUYER_CLAIM_NOT_SUPPORTED_BY_PAYLOAD'), 'no claim flag');
         if (h.reveal) need(!!b.reveal, 'no reveal');
+        if (h.proof) need(b.proof?.proof_valid === 1 && !b.reveal, 'no valid buyer proof, or the seller helped');
         continue;
       }
       if (h.name === 'T1') need(r?.outcome === 'DELIVERED' && r.sig_valid === 1 && r.terms_match === 1, 'no valid DELIVERED receipt');

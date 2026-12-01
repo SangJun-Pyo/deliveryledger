@@ -1,15 +1,17 @@
 import type { Hex } from 'viem';
 import { z } from 'zod';
-import { commitTyped, deliverTyped, hex, hash32, orderIdOf, revealTyped, signedBy, type BoardEvent, type BoardRelay } from '@dl/shared';
+import { commitTyped, deliverTyped, hex, hash32, orderIdOf, proofTyped, revealTyped, signedBy, type BoardEvent, type BoardRelay } from '@dl/shared';
 import { IngestError, type Ledger } from './ledger.ts';
 
 export const relayCommitSchema = z.object({ flowId: z.string().min(1), sellerSig: hex });
 export const relayDeliverSchema = z.object({ flowId: z.string().min(1), ciphertext: hex, sellerSig: hex });
 export const relayRevealSchema = z.object({ flowId: z.string().min(1), ephemeralPrivKey: hash32, sellerSig: hex });
 
+export const relayProofSchema = z.object({ flowId: z.string().min(1), sharedPoint: hex, proof: hex, buyerSig: hex });
+
 const MAX_CIPHERTEXT_BYTES = 4096;
 
-/** Pays gas for seller-signed board actions. Only for recorded orders of known sellers, and only with the seller's signature. */
+/** Pays gas for signed board actions. Only for recorded orders, and only with the signature of the seller (or the buyer, for a proof). */
 export class Relay {
   private readonly recent = new Map<string, number[]>();
   private readonly ledger: Ledger;
@@ -62,6 +64,13 @@ export class Relay {
     if (!(await signedBy(o.payTo, deliverTyped(this.board, m), i.sellerSig))) throw new IngestError(422, 'not signed by the seller');
     this.limit(o.sellerId);
     return (await this.done(i.flowId, 'delivered')) ?? this.run(() => this.board.deliver(m, i.sellerSig));
+  }
+  async prove(i: z.infer<typeof relayProofSchema>) {
+    const o = this.order(i.flowId);
+    const m = { orderId: o.orderId, sharedPoint: i.sharedPoint, proof: i.proof };
+    if (!(await signedBy(o.buyer, proofTyped(this.board, m), i.buyerSig))) throw new IngestError(422, 'not signed by the buyer');
+    this.limit(o.buyer);
+    return (await this.done(i.flowId, 'proved')) ?? this.run(() => this.board.prove(m, i.buyerSig));
   }
   async reveal(i: z.infer<typeof relayRevealSchema>) {
     const o = this.order(i.flowId);

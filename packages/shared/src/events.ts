@@ -13,7 +13,7 @@ export type SellerEvent = z.infer<typeof sellerEventSchema>;
 
 export const buyerEventSchema = z.object({
   ...base,
-  type: z.enum(['POLICY_DECISION', 'APPROVAL', 'SIGNED', 'PAYMENT_SUBMITTED', 'PAYMENT_SETTLED', 'DELIVERY_ATTEMPT', 'BOARD_DELIVERY_READ', 'DEMO_FALSE_CLAIM', 'REPORTING_OFF']),
+  type: z.enum(['POLICY_DECISION', 'APPROVAL', 'SIGNED', 'PAYMENT_SUBMITTED', 'PAYMENT_SETTLED', 'DELIVERY_ATTEMPT', 'BOARD_DELIVERY_READ', 'BOARD_PROOF', 'DEMO_FALSE_CLAIM', 'REPORTING_OFF']),
   simulated: z.boolean(),
 });
 export type BuyerEvent = z.infer<typeof buyerEventSchema>;

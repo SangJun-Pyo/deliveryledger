@@ -1,5 +1,5 @@
 import { createPublicClient, createWalletClient, http, keccak256, parseEventLogs, zeroAddress, type Address, type Hex, type LocalAccount, type Log } from 'viem';
-import { boardAbi, commitTyped, deliverTyped, revealTyped, signedBy, type BoardEvent, type BoardOrder, type BoardRelay, type CommitMsg, type DeliverMsg, type RevealMsg } from './board.ts';
+import { boardAbi, commitTyped, deliverTyped, proofTyped, revealTyped, signedBy, type BoardEvent, type BoardOrder, type BoardRelay, type CommitMsg, type DeliverMsg, type ProofMsg, type RevealMsg } from './board.ts';
 
 /** Runs jobs one after another; a failed job does not block the next. One per wallet keeps nonces in order. */
 export type Lane = <T>(job: () => Promise<T>) => Promise<T>;
@@ -37,12 +37,13 @@ export function viemBoard(o: { rpcUrl: string; chainId: number; address: Address
       const seen = { orderId: l.args.orderId, tx: l.transactionHash, at: await timeOf(l.blockNumber!) };
       if (l.eventName === 'Committed') out.push({ ...seen, kind: 'committed', seller: l.args.seller, buyer: l.args.buyer, commitment: l.args.commitment, deliverBy: Number(l.args.deliverBy) });
       else if (l.eventName === 'Delivered') out.push({ ...seen, kind: 'delivered', ciphertext: l.args.ciphertext, ciphertextHash: l.args.ciphertextHash, late: l.args.late });
+      else if (l.eventName === 'DecryptionProof') out.push({ ...seen, kind: 'proved', sharedPoint: l.args.sharedPoint, proof: l.args.proof });
       else out.push({ ...seen, kind: 'revealed', ephemeralPrivKey: l.args.ephemeralPrivKey });
     }
     return out;
   };
   let checked = false;
-  const send = (call: { functionName: 'commit' | 'deliver' | 'revealKey'; args: readonly unknown[] }, kind: BoardEvent['kind']): Promise<BoardEvent> =>
+  const send = (call: { functionName: 'commit' | 'deliver' | 'revealKey' | 'submitDecryptionProof'; args: readonly unknown[] }, kind: BoardEvent['kind']): Promise<BoardEvent> =>
     lane(async () => {
       if (!wallet) throw new Error('this board client can only read');
       if (!checked) {
@@ -91,6 +92,7 @@ export function viemBoard(o: { rpcUrl: string; chainId: number; address: Address
     commit: (m, sig) => send({ functionName: 'commit', args: [m.orderId, m.seller, m.buyer, m.commitment, BigInt(m.deliverBy), sig] }, 'committed'),
     deliver: (m, sig) => send({ functionName: 'deliver', args: [m.orderId, m.ciphertext, sig] }, 'delivered'),
     reveal: (m, sig) => send({ functionName: 'revealKey', args: [m.orderId, m.ephemeralPrivKey, sig] }, 'revealed'),
+    prove: (m, sig) => send({ functionName: 'submitDecryptionProof', args: [m.orderId, m.sharedPoint, m.proof, sig] }, 'proved'),
   };
 }
 
@@ -142,6 +144,15 @@ export class MemoryBoard implements BoardRelay {
     o.deliveredAt = this.seconds();
     o.ciphertextHash = keccak256(m.ciphertext);
     return this.add({ kind: 'delivered', ...m, ciphertextHash: o.ciphertextHash, late: o.deliveredAt > o.deliverBy, tx: null, at: o.deliveredAt });
+  }
+  private readonly proofs = new Set<Hex>();
+  async prove(m: ProofMsg, sig: Hex) {
+    const o = this.orders.get(m.orderId);
+    if (!o?.deliveredAt) throw new Error('NotDelivered');
+    if (this.proofs.has(m.orderId)) throw new Error('AlreadyProven');
+    if (!(await signedBy(o.buyer, proofTyped(this, m), sig))) throw new Error('BadSignature');
+    this.proofs.add(m.orderId);
+    return this.add({ kind: 'proved', ...m, tx: null, at: this.seconds() });
   }
   async reveal(m: RevealMsg, sig: Hex) {
     const o = this.orders.get(m.orderId);

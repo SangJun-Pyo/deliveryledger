@@ -64,7 +64,7 @@ async function main() {
   if (!items.length) throw new Error('no recorded board transactions to measure');
 
   const hsk = (wei: bigint) => formatEther(wei);
-  const sec = (x: number | null) => (x === null ? 'not recorded' : `${x.toFixed(1)} s`);
+  const sec = (x: number | null) => (x === null ? 'not recorded' : `${(Math.abs(x) < 0.05 ? 0 : x).toFixed(1)} s`);
   const types = ['commit', 'deliver', 'decryption proof', 'key reveal', 'anchor'];
   const gasRows = types.map((t) => {
     const of = items.flatMap((i) => i.txs).filter((x) => x.type === t);

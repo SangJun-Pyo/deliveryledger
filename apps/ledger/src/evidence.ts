@@ -8,10 +8,11 @@ type Row = Record<string, any>;
 export const caseIdOf = (flowId: string): Hex => keccak256(stringToBytes(flowId));
 
 /** Public chain facts; the ciphertext itself is in the transaction and represented by its hash. */
-const boardOf = ({ commitment: c, delivery: x, reveal: r }: Row) => ({
+const boardOf = ({ commitment: c, delivery: x, reveal: r, proof: p }: Row) => ({
   commitment: c && { hash: c.commitment, deliverBy: c.deliver_by, tx: c.commit_tx, at: c.committed_at, simulated: c.simulated === 1 },
   delivery: x && { ciphertextHash: x.ciphertext_hash, tx: x.deliver_tx, at: x.delivered_at, late: x.late === 1, simulated: x.simulated === 1 },
   reveal: r && { ephemeralPrivKey: r.ephemeral_priv, tx: r.reveal_tx, at: r.revealed_at, keyMatches: r.key_matches === 1, payloadHash: r.decrypted_hash, commitmentMatch: r.commitment_match === 1, schemaValid: r.schema_valid === 1, simulated: r.simulated === 1 },
+  decryptionProof: p && { sharedPoint: p.shared_point, proof: p.proof, tx: p.proof_tx, at: p.proved_at, valid: p.proof_valid === 1, payloadHash: p.decrypted_hash, commitmentMatch: p.commitment_match === 1, schemaValid: p.schema_valid === 1, simulated: p.simulated === 1 },
 });
 
 /** Spec §8 bundle, plus the labels that keep simulated and demo-induced cases recognizable. */

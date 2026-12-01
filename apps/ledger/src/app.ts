@@ -6,7 +6,7 @@ import type { AnchorChain } from './anchor.ts';
 import { caseIdOf, type EvidenceStore } from './evidence.ts';
 import type { Explainer } from './explain.ts';
 import { IngestError, type Ledger } from './ledger.ts';
-import { relayCommitSchema, relayDeliverSchema, relayRevealSchema, type Relay } from './relay.ts';
+import { relayCommitSchema, relayDeliverSchema, relayProofSchema, relayRevealSchema, type Relay } from './relay.ts';
 
 export interface LedgerAppOptions {
   ingestToken?: string;
@@ -65,6 +65,7 @@ export function buildLedgerApp(ledger: Ledger, o: LedgerAppOptions = {}): Fastif
   };
   app.post('/relay/commit', async (req) => relay().commit(parse(relayCommitSchema, req.body)));
   app.post('/relay/deliver', async (req) => relay().deliver(parse(relayDeliverSchema, req.body)));
+  app.post('/relay/proof', async (req) => relay().prove(parse(relayProofSchema, req.body)));
   app.post('/relay/reveal', async (req) => relay().reveal(parse(relayRevealSchema, req.body)));
 
   type ById = { Params: { id: string } };
@@ -82,14 +83,14 @@ export function buildLedgerApp(ledger: Ledger, o: LedgerAppOptions = {}): Fastif
   app.get<ById>('/cases/:id/verify', async (req) => {
     const flowId = flowOf(req.params.id);
     const check = ledger.publicCheck(flowId);
-    if (!check) throw new IngestError(409, 'the seller has not revealed the key; only the buyer can read this delivery');
+    if (!check) throw new IngestError(409, 'neither side has opened this delivery; only the buyer can read it');
     let onchain = null;
     try {
       onchain = (await o.relay?.board.order(caseIdOf(flowId))) ?? null;
     } catch {
       throw new IngestError(502, 'board chain unreachable');
     }
-    return { ...check, flowId, chainMatches: onchain === null ? null : onchain.commitment === check.commitment && onchain.ciphertextHash === check.ciphertextHash && onchain.revealed };
+    return { ...check, flowId, chainMatches: onchain === null ? null : onchain.commitment === check.commitment && onchain.ciphertextHash === check.ciphertextHash };
   });
   app.get('/info', async () => ({ ...ledger.ruleInfo(), explain: !!o.explainer, anchorChainId: o.anchorChain?.chainId ?? null, ...o.info }));
   app.get<ById>('/cases/:id/evidence', async (req) => {

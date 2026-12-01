@@ -52,6 +52,10 @@ CREATE TABLE IF NOT EXISTS board_reveals (
   order_id TEXT PRIMARY KEY REFERENCES orders(id), ephemeral_priv TEXT NOT NULL, reveal_tx TEXT, revealed_at TEXT NOT NULL, key_matches INTEGER NOT NULL,
   decrypted_hash TEXT, commitment_match INTEGER NOT NULL, schema_valid INTEGER NOT NULL, simulated INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS board_proofs (
+  order_id TEXT PRIMARY KEY REFERENCES orders(id), shared_point TEXT NOT NULL, proof TEXT NOT NULL, proof_tx TEXT, proved_at TEXT NOT NULL, proof_valid INTEGER NOT NULL,
+  decrypted_hash TEXT, commitment_match INTEGER NOT NULL, schema_valid INTEGER NOT NULL, simulated INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS events (
   id TEXT PRIMARY KEY, order_id TEXT, source TEXT NOT NULL, type TEXT NOT NULL, payload_json TEXT NOT NULL, at TEXT NOT NULL,
   simulated INTEGER NOT NULL

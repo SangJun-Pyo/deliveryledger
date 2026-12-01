@@ -7,6 +7,7 @@
     "node": ">=22.12"
   },
   "scripts": {
+    "keys:init": "tsx scripts/keys-init.ts",
     "hsp:check": "tsx scripts/hsp-check.ts",
     "pay:once": "tsx scripts/pay-once.ts",
     "serve": "tsx scripts/serve.ts",

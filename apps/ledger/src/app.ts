@@ -6,12 +6,14 @@ import type { AnchorChain } from './anchor.ts';
 import { caseIdOf, type EvidenceStore } from './evidence.ts';
 import type { Explainer } from './explain.ts';
 import { IngestError, type Ledger } from './ledger.ts';
+import { relayCommitSchema, relayDeliverSchema, relayRevealSchema, type Relay } from './relay.ts';
 
 export interface LedgerAppOptions {
   ingestToken?: string;
   evidence?: EvidenceStore;
   anchorChain?: AnchorChain | null;
   explainer?: Explainer | null;
+  relay?: Relay | null;
   /** Public display facts: explorers, registry address, chain ids. */
   info?: Record<string, unknown>;
 }
@@ -32,7 +34,7 @@ export function buildLedgerApp(ledger: Ledger, o: LedgerAppOptions = {}): Fastif
   });
 
   app.addHook('onRequest', async (req) => {
-    if (!o.ingestToken || !req.url.startsWith('/ingest/')) return;
+    if (!o.ingestToken || !/^\/(ingest|relay)\//.test(req.url)) return;
     const got = Buffer.from(req.headers.authorization ?? '');
     const want = Buffer.from(`Bearer ${o.ingestToken}`);
     if (got.length !== want.length || !timingSafeEqual(got, want)) throw new IngestError(401, 'ingest token required');
@@ -57,6 +59,14 @@ export function buildLedgerApp(ledger: Ledger, o: LedgerAppOptions = {}): Fastif
     return { ok: true };
   });
 
+  const relay = () => {
+    if (!o.relay) throw new IngestError(503, 'no delivery board configured');
+    return o.relay;
+  };
+  app.post('/relay/commit', async (req) => relay().commit(parse(relayCommitSchema, req.body)));
+  app.post('/relay/deliver', async (req) => relay().deliver(parse(relayDeliverSchema, req.body)));
+  app.post('/relay/reveal', async (req) => relay().reveal(parse(relayRevealSchema, req.body)));
+
   type ById = { Params: { id: string } };
   const flowOf = (id: string): string => {
     const row = ledger.verdictRows().find((r) => r.id === id || caseIdOf(r.id) === id);
@@ -68,6 +78,19 @@ export function buildLedgerApp(ledger: Ledger, o: LedgerAppOptions = {}): Fastif
     return o.evidence;
   };
   app.get('/sellers', async () => ledger.sellers());
+  app.get('/buyers', async () => ledger.buyers());
+  app.get<ById>('/cases/:id/verify', async (req) => {
+    const flowId = flowOf(req.params.id);
+    const check = ledger.publicCheck(flowId);
+    if (!check) throw new IngestError(409, 'the seller has not revealed the key; only the buyer can read this delivery');
+    let onchain = null;
+    try {
+      onchain = (await o.relay?.board.order(caseIdOf(flowId))) ?? null;
+    } catch {
+      throw new IngestError(502, 'board chain unreachable');
+    }
+    return { ...check, flowId, chainMatches: onchain === null ? null : onchain.commitment === check.commitment && onchain.ciphertextHash === check.ciphertextHash && onchain.revealed };
+  });
   app.get('/info', async () => ({ ...ledger.ruleInfo(), explain: !!o.explainer, anchorChainId: o.anchorChain?.chainId ?? null, ...o.info }));
   app.get<ById>('/cases/:id/evidence', async (req) => {
     const flowId = flowOf(req.params.id);

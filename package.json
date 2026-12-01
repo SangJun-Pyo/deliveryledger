@@ -19,6 +19,7 @@
     "dashboard:build": "corepack pnpm --filter @dl/dashboard build",
     "report": "tsx scripts/report.ts",
     "deploy:registry": "tsx scripts/deploy-registry.ts",
+    "deploy:board": "tsx scripts/deploy-registry.ts --board",
     "demo:batch": "tsx scripts/run-batch.ts",
     "demo:hero": "tsx scripts/run-hero.ts",
     "demo:hero:mock": "tsx scripts/run-hero.ts --mock",

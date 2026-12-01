@@ -6,10 +6,15 @@ export const HEARTBEAT_GAP_SEC = 30;
 export const OUTFLOW_EARLY_MS = 60_000;
 
 export type Verdict =
-  | 'PAYMENT_FAILED' | 'PENDING_PAYMENT' | 'COMPLETED' | 'AWAITING_DELIVERY' | 'NON_DELIVERY_SUSPECTED' | 'INSUFFICIENT_EVIDENCE';
+  | 'PAYMENT_FAILED' | 'PENDING_PAYMENT' | 'COMPLETED' | 'AWAITING_DELIVERY' | 'NON_DELIVERY_SUSPECTED' | 'INSUFFICIENT_EVIDENCE'
+  // Rule version 2 (rules-v2.ts)
+  | 'NO_COMMITMENT' | 'NON_DELIVERY_PROVEN' | 'DELIVERY_VALID_PROVEN' | 'INVALID_DELIVERY_PROVEN' | 'INVALID_DELIVERY_PRESUMED'
+  | 'DISPUTE_AWAITING_REVEAL' | 'BUYER_CLAIM_CONTRADICTED' | 'DELIVERED_ONCHAIN';
 
 export const VERDICT_CODE: Partial<Record<Verdict, number>> = {
   PAYMENT_FAILED: 1, COMPLETED: 2, NON_DELIVERY_SUSPECTED: 3, INSUFFICIENT_EVIDENCE: 4,
+  NO_COMMITMENT: 5, NON_DELIVERY_PROVEN: 6, DELIVERY_VALID_PROVEN: 7, INVALID_DELIVERY_PROVEN: 8, INVALID_DELIVERY_PRESUMED: 9,
+  BUYER_CLAIM_CONTRADICTED: 10, DELIVERED_ONCHAIN: 11,
 };
 export const isTerminal = (v: Verdict) => VERDICT_CODE[v] !== undefined;
 
@@ -84,18 +89,23 @@ export interface SellerStats {
   note: string | null;
 }
 
+/** v1 can only suspect; v2 counts proven or presumed outcomes. A case is in one set only. */
+const AGAINST_SELLER: Verdict[] = ['NON_DELIVERY_SUSPECTED', 'NON_DELIVERY_PROVEN', 'INVALID_DELIVERY_PROVEN', 'INVALID_DELIVERY_PRESUMED'];
+const DELIVERED: Verdict[] = ['COMPLETED', 'DELIVERY_VALID_PROVEN', 'DELIVERED_ONCHAIN', 'BUYER_CLAIM_CONTRADICTED'];
+const UNDECIDED: Verdict[] = ['INSUFFICIENT_EVIDENCE', 'NO_COMMITMENT'];
+
 export function sellerStats(sellerId: string, rows: { verdict: Verdict; flags: string[]; simulated: boolean }[]): SellerStats {
-  const count = (v: Verdict) => rows.filter((r) => r.verdict === v).length;
-  const completed = count('COMPLETED');
-  const nonDelivery = count('NON_DELIVERY_SUSPECTED');
-  const insufficient = count('INSUFFICIENT_EVIDENCE');
+  const count = (...v: Verdict[]) => rows.filter((r) => v.includes(r.verdict)).length;
+  const completed = count(...DELIVERED);
+  const nonDelivery = count(...AGAINST_SELLER);
+  const insufficient = count(...UNDECIDED);
   const decided = completed + nonDelivery + insufficient;
   const rate = decided ? nonDelivery / decided : null;
-  const withOutflow = rows.filter((r) => r.verdict === 'NON_DELIVERY_SUSPECTED' && r.flags.includes('RAPID_OUTFLOW')).length;
+  const withOutflow = rows.filter((r) => AGAINST_SELLER.includes(r.verdict) && r.flags.includes('RAPID_OUTFLOW')).length;
   const escalate = nonDelivery >= 3 && rate !== null && rate >= 0.3;
   return {
     sellerId, orders: rows.length, simulated: rows.filter((r) => r.simulated).length, completed, nonDelivery, insufficient,
-    paymentFailed: count('PAYMENT_FAILED'), open: count('PENDING_PAYMENT') + count('AWAITING_DELIVERY'),
+    paymentFailed: count('PAYMENT_FAILED'), open: count('PENDING_PAYMENT', 'AWAITING_DELIVERY', 'DISPUTE_AWAITING_REVEAL'),
     nonDeliveryRate: rate, nonDeliveryWithOutflow: withOutflow,
     escalation: escalate ? 'REFER_TO_REVIEW' : null,
     note: escalate && withOutflow >= 2 ? 'repeated non-delivery with rapid outflow — consider AML review' : null,

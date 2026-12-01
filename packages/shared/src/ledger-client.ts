@@ -35,12 +35,25 @@ export class LedgerClient {
     } catch { /* the gap is the signal */ }
   }
 
-  private send(item: Item): Promise<Response> {
+  /** A direct call whose answer matters (relay); nothing is queued. */
+  async request<T>(path: string, body: unknown): Promise<T> {
+    const res = await this.send({ path, body }, 90_000);
+    const json = (await res.json()) as T & { error?: string };
+    if (!res.ok) throw new Error(`Ledger ${path}: HTTP ${res.status} ${json.error ?? ''}`);
+    return json;
+  }
+  async get<T>(path: string): Promise<T> {
+    const res = await fetch(new URL(path, this.base), { signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw new Error(`Ledger ${path}: HTTP ${res.status}`);
+    return (await res.json()) as T;
+  }
+
+  private send(item: Item, timeoutMs = 5000): Promise<Response> {
     return fetch(new URL(item.path, this.base), {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(this.token ? { authorization: `Bearer ${this.token}` } : {}) },
       body: JSON.stringify(item.body),
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   }
 

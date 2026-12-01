@@ -1,12 +1,12 @@
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { createPublicClient, erc20Abi, http, type Address, type LocalAccount } from 'viem';
+import { createPublicClient, erc20Abi, http, type Address, type Hex, type LocalAccount } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { LedgerClient, findRoot, loadEnv, requireKey, type Env, type KeyName } from '@dl/shared';
+import { LedgerClient, MemoryBoard, createLane, findRoot, loadEnv, publicKeyOf, requireKey, viemBoard, type BoardRelay, type Env, type KeyName, type Lane } from '@dl/shared';
 import { McpHspClient, MockHspClient, jsonlLogger, requireUsableChain, type ApprovalRequest, type HspClient, type LogFn, type UsableChain } from '@dl/hsp';
 import { Erc20Forwarder, SimulatedForwarder, buildSeller, type SellerApp, type SellerIdentity, type UpstreamForwarder } from '@dl/seller';
-import { Anchorer, ChainWatcher, EvidenceStore, Ledger, buildLedgerApp, createExplainer, openDb, viemAnchorChain, type AnchorChain } from '@dl/ledger';
+import { Anchorer, BoardWatcher, ChainWatcher, Relay, EvidenceStore, Ledger, buildLedgerApp, createExplainer, openDb, viemAnchorChain, type AnchorChain } from '@dl/ledger';
 import { BuyerAgent, SpendBook, loadPolicy, parseRequest } from '@dl/buyer';
 
 export interface Context {
@@ -18,6 +18,11 @@ export interface Context {
   client: HspClient;
   chain: UsableChain;
   buyer: LocalAccount;
+  buyerKey: Hex;
+  /** DeliveryBoard: real on HSK testnet unless fully offline; null means rule version 1. */
+  board: BoardRelay | null;
+  /** Orders operator transactions (relay and anchoring share a wallet). */
+  operatorLane: Lane;
   sellers: SellerIdentity[];
   log: LogFn;
 }
@@ -28,7 +33,7 @@ const SELLERS: { id: string; key: KeyName; rate: 'SELLER_ALPHA_FAULT_RATE' | 'SE
   { id: 'vendor-gamma', key: 'SELLER_GAMMA_PRIVATE_KEY', rate: 'SELLER_GAMMA_FAULT_RATE' },
 ];
 
-export async function createContext(opts: { mock: boolean }): Promise<Context> {
+export async function createContext(opts: { mock: boolean; dataDir?: string }): Promise<Context> {
   const root = findRoot();
   const env = loadEnv(root);
   const mock = opts.mock || env.HSP_MODE === 'mock';
@@ -36,18 +41,30 @@ export async function createContext(opts: { mock: boolean }): Promise<Context> {
     console.log('*** SIMULATED: offline mock, no real HSP payment ***');
     if (opts.mock) Object.assign(env, { SLA_SECONDS: 2, GRACE_SEC: 1 }); // quick offline run
   }
-  const account = (k: KeyName) => privateKeyToAccount(mock ? generatePrivateKey() : requireKey(k));
-  const buyer = account('BUYER_PRIVATE_KEY');
+  const offline = opts.mock;
+  const v2 = env.RULE_VERSION === 2 && (offline || !!env.DELIVERY_BOARD_ADDRESS);
+  // Simulated payments with real board transactions: the payment stays SIMULATED, the identities are the real ones.
+  const realBoard = v2 && !offline;
+  if (mock && realBoard) console.log('*** Payments are SIMULATED. DeliveryBoard transactions are REAL (HSK testnet). ***');
+  if (offline) Object.assign(env, { PAYMENT_WINDOW_SEC: 4, REVEAL_WINDOW_SEC: 5 });
+  const keyOf = (k: KeyName) => (mock && !realBoard ? generatePrivateKey() : requireKey(k));
+  const account = (k: KeyName) => privateKeyToAccount(keyOf(k));
+  const buyerKey = keyOf('BUYER_PRIVATE_KEY');
+  const buyer = privateKeyToAccount(buyerKey);
   const sellers = SELLERS.map((s) => ({ id: s.id, account: account(s.key), faultRate: env[s.rate] }));
   const wallets = [buyer, ...sellers.map((s) => s.account)].map((a) => a.address);
   if (new Set(wallets).size !== wallets.length) throw new Error('Buyer and the three sellers need four different wallets');
 
-  const dataDir = mock ? join(root, 'data', 'mock', new Date().toISOString().replace(/[:.]/g, '-')) : join(root, 'data');
+  const dataDir = opts.dataDir ? resolve(root, opts.dataDir) : mock ? join(root, 'data', realBoard ? 'board' : 'mock', new Date().toISOString().replace(/[:.]/g, '-')) : join(root, 'data');
   mkdirSync(dataDir, { recursive: true });
   const log = jsonlLogger(join(dataDir, 'hsp-log.jsonl'));
   const client: HspClient = mock ? new MockHspClient({ log }) : new McpHspClient({ url: env.HSP_MCP_URL, merchantName: env.MERCHANT_NAME, log });
   const chain = requireUsableChain(await client.getChainConfig());
-  return { root, env, mock, dataDir, client, chain, buyer, sellers, log };
+  const operatorLane = createLane();
+  const board = !v2 ? null : offline ? new MemoryBoard() : viemBoard({
+    rpcUrl: env.HSK_TESTNET_RPC, chainId: HSK['hsk-testnet'], address: env.DELIVERY_BOARD_ADDRESS!, operator: privateKeyToAccount(requireKey('OPERATOR_PRIVATE_KEY')), lane: operatorLane,
+  });
+  return { root, env, mock, dataDir, client, chain, buyer, buyerKey, board, operatorLane, sellers, log };
 }
 
 function requireChainEnv(c: Context): { rpcUrl: string; upstream: Address } {
@@ -86,7 +103,8 @@ export function anchorRpc(env: Env): { chainId: number; rpcUrl: string } {
 /** Null (no anchoring) unless the registry is configured; never used for simulated data. */
 export function createAnchorChain(c: Context): AnchorChain | null {
   if (c.mock || !c.env.EVIDENCE_REGISTRY_ADDRESS) return null;
-  return viemAnchorChain({ ...anchorRpc(c.env), registry: c.env.EVIDENCE_REGISTRY_ADDRESS, operator: privateKeyToAccount(requireKey('OPERATOR_PRIVATE_KEY')) });
+  const chain = viemAnchorChain({ ...anchorRpc(c.env), registry: c.env.EVIDENCE_REGISTRY_ADDRESS, operator: privateKeyToAccount(requireKey('OPERATOR_PRIVATE_KEY')) });
+  return { ...chain, send: (i) => c.operatorLane(() => chain.send(i)) };
 }
 
 export interface RunningLedger { ledger: Ledger; url: string; tick(): Promise<void>; close(): Promise<void> }
@@ -98,7 +116,9 @@ export async function startLedger(c: Context, o: { port: number; host?: string; 
   const ledger = new Ledger({
     db: openDb(join(c.dataDir, 'ledger.db')), client: c.client, buyer: c.buyer.address, onError, simClient: o.simClient, graceSec: c.env.GRACE_SEC,
     sellers: Object.fromEntries(c.sellers.map((s) => [s.id, s.account.address])), outflowWindowSec: c.env.OUTFLOW_WINDOW_SEC,
+    ruleVersion: c.board ? 2 : 1, revealWindowSec: c.env.REVEAL_WINDOW_SEC, ...(c.board?.simulated ? { clockSkewMs: 1000 } : {}),
   });
+  const boardWatcher = c.board ? new BoardWatcher(ledger, c.board) : null;
   const watcher = c.mock ? null : new ChainWatcher({
     ledger, client: createPublicClient({ transport: http(requireChainEnv(c).rpcUrl) }), chainId: c.chain.chainId,
     token: c.chain.tokenAddress, sellers: c.sellers.map((s) => s.account.address),
@@ -108,15 +128,16 @@ export async function startLedger(c: Context, o: { port: number; host?: string; 
   const anchorer = new Anchorer({ ledger, store: evidence, chain: anchorChain, uriBase: c.env.PUBLIC_URL?.replace(/\/$/, ''), onError, ...(c.mock ? { settleDelayMs: 500 } : {}) });
   const tick = async () => {
     await ledger.poll();
+    await boardWatcher?.tick().catch((e) => onError(`board watcher: ${e instanceof Error ? e.message.split('\n')[0] : e}`));
     await watcher?.tick().catch((e) => onError(`chain watcher: ${e instanceof Error ? e.message.split('\n')[0] : e}`));
     ledger.reconcile();
     await anchorer.tick();
   };
   const app = buildLedgerApp(ledger, {
-    ingestToken: c.env.INGEST_TOKEN, evidence, anchorChain,
+    ingestToken: c.env.INGEST_TOKEN, evidence, anchorChain, relay: c.board ? new Relay(ledger, c.board) : null,
     explainer: c.env.ANTHROPIC_API_KEY ? createExplainer({ apiKey: c.env.ANTHROPIC_API_KEY, model: c.env.ANTHROPIC_MODEL }) : null,
     info: {
-      mode: c.mock ? 'SIMULATED' : 'HSP QA', merchantName: c.env.MERCHANT_NAME, paymentChainId: c.chain.chainId, token: c.chain.tokenAddress, registry: c.env.EVIDENCE_REGISTRY_ADDRESS ?? null,
+      mode: c.mock ? 'SIMULATED' : 'HSP QA', board: c.board ? { address: c.board.address, chainId: c.board.chainId, simulated: c.board.simulated } : null, merchantName: c.env.MERCHANT_NAME, paymentChainId: c.chain.chainId, token: c.chain.tokenAddress, registry: c.env.EVIDENCE_REGISTRY_ADDRESS ?? null,
       explorers: { ...EXPLORERS, ...(c.env.HSK_TESTNET_EXPLORER ? { 133: c.env.HSK_TESTNET_EXPLORER } : {}) },
       decimals: c.chain.decimals ?? null,
     },
@@ -136,7 +157,7 @@ export async function startLedger(c: Context, o: { port: number; host?: string; 
 
 /** Same wallets and settings, mock payments: every record it produces is SIMULATED. */
 export function simulatedContext(c: Context): Context {
-  return { ...c, mock: true, dataDir: join(c.dataDir, 'sim', new Date().toISOString().replace(/[:.]/g, '-')), client: new MockHspClient({ log: jsonlLogger(join(c.dataDir, 'hsp-log.sim.jsonl')) }), env: { ...c.env, SLA_SECONDS: 5 } };
+  return { ...c, board: null, mock: true, dataDir: join(c.dataDir, 'sim', new Date().toISOString().replace(/[:.]/g, '-')), client: new MockHspClient({ log: jsonlLogger(join(c.dataDir, 'hsp-log.sim.jsonl')) }), env: { ...c.env, SLA_SECONDS: 5 } };
 }
 
 export async function startSeller(c: Context, o: { port: number; host?: string; ledgerUrl: string }): Promise<SellerApp & { url: string }> {
@@ -148,6 +169,7 @@ export async function startSeller(c: Context, o: { port: number; host?: string; 
   }
   const seller = buildSeller({
     identities: c.sellers, client: c.client, forwarder, merchantName: c.env.MERCHANT_NAME, slaSeconds: c.env.SLA_SECONDS,
+    ...(c.board ? { board: { chainId: c.board.chainId, address: c.board.address }, paymentWindowSec: c.env.PAYMENT_WINDOW_SEC, pollMs: c.mock ? 200 : 15_000 } : {}),
     faultMode: c.env.FAULT_MODE, storeFile: join(c.dataDir, 'seller-orders.json'),
     ledger: new LedgerClient(o.ledgerUrl, c.env.INGEST_TOKEN, (m) => c.log({ kind: 'seller_ledger_error', simulated: c.mock, error: m })),
   });
@@ -175,7 +197,8 @@ export function createBuyer(c: Context, o: { sellerUrl: string; ledgerUrl: strin
     policy: { ...loadPolicy(join(c.root, 'policy.json')), ...(o.maxDailyUsd ? { maxDailyUsd: o.maxDailyUsd } : {}) }, spend: new SpendBook(join(c.dataDir, 'buyer-spend.json')),
     approve: c.mock || c.env.APPROVAL_MODE === 'policy' ? null : promptApproval,
     stateDir: join(c.dataDir, 'buyer-orders'), fallbackMaxRaw: BigInt(c.env.PAY_ONCE_MAX_RAW),
-    ...(c.mock ? { pollMs: 50, backoffMs: 100, heartbeatMs: 500 } : {}),
+    ...(c.mock ? { pollMs: 50, backoffMs: 100, heartbeatMs: c.board && !c.board.simulated ? 10_000 : 500 } : {}),
+    ...(c.board ? { board: { reader: c.board, privateKey: c.buyerKey, publicKey: publicKeyOf(c.buyerKey), graceSec: c.env.GRACE_SEC, ...(c.board.simulated ? { pollMs: 100, clockSkewMs: 1000 } : {}) } } : {}),
   });
   return {
     agent, ledger,

@@ -2,17 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { isAddressEqual, type LocalAccount } from 'viem';
+import { isAddressEqual, keccak256, type Hex, type LocalAccount } from 'viem';
 import {
-  address, hash32, hashCanonical, signCanonical, termsSchema,
-  type BuyerEvent, type LedgerClient, type QuoteRequest, type ReceiptBody, type SignedReceipt, type Terms,
+  address, checkPayload, decryptAsBuyer, hash32, hashCanonical, orderIdOf, signCanonical, termsSchema,
+  type BoardReader, type BuyerEvent, type LedgerClient, type QuoteRequest, type ReceiptBody, type SignedReceipt, type Terms,
 } from '@dl/shared';
 import { SETTLED, payOrder, pollPayment, rawCap, requireUsableChain, type ApprovalRequest, type HspClient, type LogFn } from '@dl/hsp';
 import { checkPolicy, type Policy, type SpendBook } from './policy.ts';
 import { validateQuote } from './validate.ts';
 
 const cardSchema = z.object({ sellers: z.array(z.object({ sellerId: z.string(), address })) });
-const termsReply = z.object({ terms: termsSchema, termsHash: hash32, flowId: z.string().min(1), paymentRequestId: z.string().min(1) });
+const termsReply = z.object({ terms: termsSchema, termsHash: hash32, flowId: z.string().min(1), paymentRequestId: z.string().min(1), commitTx: hash32.nullish() });
 
 export interface BuyerOptions {
   account: LocalAccount;
@@ -26,6 +26,8 @@ export interface BuyerOptions {
   stateDir: string;
   log: LogFn;
   fallbackMaxRaw: bigint;
+  /** Chain witness: no matching on-chain commitment, no payment. */
+  board?: { reader: BoardReader; privateKey: Hex; publicKey: Hex; graceSec: number; pollMs?: number; clockSkewMs?: number };
   maxAttempts?: number;
   backoffMs?: number;
   attemptTimeoutMs?: number;
@@ -38,8 +40,10 @@ export interface OrderInput {
   key: string;
   request: QuoteRequest;
   sellerId: string;
-  demoFault?: 'none' | 'fail' | 'timeout';
+  demoFault?: 'none' | 'fail' | 'timeout' | 'garbage';
   reporting?: boolean;
+  /** Demo only: sign NOT_DELIVERED although the delivery arrived. Marked as induced. */
+  demoFalseClaim?: boolean;
 }
 
 type Attempt = ReceiptBody['attempts'][number];
@@ -60,6 +64,8 @@ export interface OrderRecord {
   outcome?: ReceiptBody['outcome'];
   payloadHash?: `0x${string}`;
   receipt?: SignedReceipt;
+  falseClaim?: boolean;
+  board?: { fromBlock: number; commitTx: Hex | null; deliveryTx?: Hex | null; ciphertextHash?: Hex; commitmentMatched?: boolean };
   reason?: string;
 }
 
@@ -135,7 +141,7 @@ export class BuyerAgent {
 
     if (r.stage === 'ordered') await this.pay(r);
     if (r.stage === 'submitting' || r.stage === 'submitted') await this.awaitSettlement(r);
-    if (r.stage === 'settled') await this.receive(r);
+    if (r.stage === 'settled') await (r.terms!.commitment ? this.receiveFromBoard(r) : this.receive(r));
     if (r.stage === 'signed') {
       if (r.reporting) await this.o.ledger.post('/ingest/receipt', r.receipt);
       else this.o.log({ kind: 'receipt_withheld', simulated: r.simulated, key: r.key, flowId: r.flowId, induced: true, outcome: r.receipt!.outcome });
@@ -148,8 +154,10 @@ export class BuyerAgent {
   private async order(i: OrderInput): Promise<OrderRecord> {
     const r: OrderRecord = {
       key: i.key, request: i.request, sellerId: i.sellerId, reporting: i.reporting ?? true,
-      stage: 'ordering', simulated: this.o.client.simulated, attempts: [],
+      stage: 'ordering', simulated: this.o.client.simulated, attempts: [], ...(i.demoFalseClaim ? { falseClaim: true } : {}),
     };
+    const { board } = this.o;
+    if (board) r.board = { fromBlock: await board.reader.head(), commitTx: null };
     const cardRes = await fetch(new URL('/.well-known/agent-card.json', this.o.sellerUrl), { signal: AbortSignal.timeout(10_000) });
     const identity = cardSchema.parse(await cardRes.json()).sellers.find((s) => s.sellerId === i.sellerId);
     if (!identity) throw new Error(`Seller ${i.sellerId} is not on the agent card`);
@@ -158,8 +166,8 @@ export class BuyerAgent {
     const res = await fetch(new URL('/quotes/terms', this.o.sellerUrl), {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(i.demoFault ? { 'x-demo-fault': i.demoFault } : {}) },
-      body: JSON.stringify({ ...i.request, sellerId: i.sellerId }),
-      signal: AbortSignal.timeout(60_000),
+      body: JSON.stringify({ ...i.request, sellerId: i.sellerId, ...(board ? { buyer: this.o.account.address, buyerPubKey: board.publicKey } : {}) }),
+      signal: AbortSignal.timeout(120_000),
     });
     const body = (await res.json()) as { error?: string; orderCreated?: unknown };
     if (!res.ok) {
@@ -169,18 +177,43 @@ export class BuyerAgent {
     const t = termsReply.parse(body);
     Object.assign(r, { terms: t.terms, termsHash: t.termsHash, flowId: t.flowId, paymentRequestId: t.paymentRequestId });
 
+    if (r.board) r.board.commitTx = t.commitTx ?? null;
     const bad: string[] = [];
     if (hashCanonical(t.terms) !== t.termsHash) bad.push('termsHash does not match terms');
     if (t.terms.requestHash !== hashCanonical(i.request)) bad.push('terms are for a different request');
     if (t.terms.sellerId !== i.sellerId) bad.push('terms are from a different seller');
     if (!isAddressEqual(t.terms.payTo, identity.address)) bad.push('payTo is not the seller identity');
     bad.push(...checkPolicy(this.o.policy, t.terms, this.o.spend.spentToday(t.flowId)));
+    bad.push(...(await this.checkCommitment(t.terms, t.flowId)));
     await this.event(r, 'POLICY_DECISION', { approved: bad.length === 0, violations: bad, policy: this.o.policy });
     r.stage = bad.length ? 'rejected' : 'ordered';
     if (bad.length) r.reason = bad.join('; ');
     this.save(r);
+    if (r.falseClaim) await this.event(r, 'DEMO_FALSE_CLAIM', { note: 'the buyer is told to sign NOT_DELIVERED whatever arrives' }, true);
     if (!r.reporting) await this.event(r, 'REPORTING_OFF', { note: 'demo-induced observation gap' }, true);
     return r;
+  }
+
+  /** Reads the board itself: what the seller or the ledger says about the commitment is not enough to pay. */
+  private async checkCommitment(terms: Terms, flowId: string): Promise<string[]> {
+    const { board, account } = this.o;
+    if (!board) return [];
+    if (!terms.commitment || !terms.deliverBy || !terms.buyer || !terms.buyerPubKey) return ['no commitment in the terms'];
+    const bad: string[] = [];
+    if (!isAddressEqual(terms.buyer, account.address) || terms.buyerPubKey !== board.publicKey) bad.push('terms are for another buyer');
+    let c = await board.reader.order(orderIdOf(flowId));
+    for (let n = 0; !c && n < 5; n++) { // the RPC node may lag behind the one that saw the transaction
+      await sleep(board.pollMs ?? 3000);
+      c = await board.reader.order(orderIdOf(flowId));
+    }
+    if (!c) return [...bad, 'no commitment on the DeliveryBoard'];
+    if (!isAddressEqual(c.seller, terms.payTo)) bad.push('on-chain commitment is from another seller');
+    if (!isAddressEqual(c.buyer, account.address)) bad.push('on-chain commitment is for another buyer');
+    if (c.commitment !== terms.commitment) bad.push('on-chain commitment differs from the terms');
+    if (c.deliverBy !== terms.deliverBy) bad.push('on-chain deliverBy differs from the terms');
+    if (c.deliverBy * 1000 < Date.now() + terms.slaSeconds * 1000) bad.push('deliverBy leaves less than the SLA');
+    if (c.deliveredAt) bad.push('already delivered');
+    return bad;
   }
 
   private async pay(r: OrderRecord) {
@@ -192,7 +225,7 @@ export class BuyerAgent {
       client: o.client, account: o.account, chain, flowId: r.flowId!, paymentRequestId: r.paymentRequestId!, payTo: terms.payTo,
       maxRaw: rawCap(terms.priceUsd, chain.decimals, o.fallbackMaxRaw),
       approve: async (req) => {
-        const violations = checkPolicy(o.policy, terms, o.spend.spentToday(r.flowId!));
+        const violations = [...checkPolicy(o.policy, terms, o.spend.spentToday(r.flowId!)), ...(await this.checkCommitment(terms, r.flowId!))];
         const approved = violations.length === 0 && (o.approve === null || (await o.approve(req)));
         await this.event(r, 'APPROVAL', { ...req, approved, mode: o.approve ? 'manual' : 'policy', violations });
         if (approved && req.stage === 'submit') o.spend.record(r.flowId!, terms.priceUsd);
@@ -221,6 +254,60 @@ export class BuyerAgent {
     if (s.statusReason) r.reason = s.statusReason;
     this.save(r);
     if (r.stage === 'settled') await this.event(r, 'PAYMENT_SETTLED', { status: s.status, txHash: s.txHash, attributionVerified: s.attributionVerified });
+  }
+
+  /** Watches the chain, decrypts, checks the payload against the pre-payment commitment, then signs. */
+  private async receiveFromBoard(r: OrderRecord) {
+    const board = this.o.board;
+    if (!board) throw new Error('This order needs the DeliveryBoard (DELIVERY_BOARD_ADDRESS)');
+    const terms = r.terms!;
+    const skew = board.clockSkewMs ?? 15_000;
+    const until = Math.max(terms.deliverBy! * 1000, Date.parse(r.paidAt!) + terms.slaSeconds * 1000) + board.graceSec * 1000;
+    const orderId = orderIdOf(r.flowId!);
+    let d: Awaited<ReturnType<BoardReader['delivered']>> = null;
+    while (!d) {
+      const last = Date.now() > until + skew; // one look after the deadline, then stop
+      try {
+        if ((await board.reader.order(orderId))?.deliveredAt) d = await board.reader.delivered(orderId, r.board!.fromBlock);
+      } catch (e) {
+        this.o.log({ kind: 'board_error', simulated: r.simulated, key: r.key, error: e instanceof Error ? e.message.split('\n')[0] : String(e) });
+        await sleep(board.pollMs ?? 3000);
+        continue; // an unreachable chain is not a missing delivery
+      }
+      if (d || last) break;
+      await sleep(board.pollMs ?? 3000);
+    }
+    if (d) {
+      let reasons: string[];
+      let payload: unknown = null;
+      try {
+        payload = JSON.parse(decryptAsBuyer(d.ciphertext, orderId, board.privateKey));
+        r.payloadHash = hashCanonical(payload);
+        r.board!.commitmentMatched = r.payloadHash === terms.commitment;
+        reasons = [...(r.board!.commitmentMatched ? [] : ['payload hash is not the committed one']), ...checkPayload(payload, terms, d.at * 1000)];
+      } catch {
+        r.board!.commitmentMatched = false;
+        reasons = ['the ciphertext does not decrypt for this buyer'];
+      }
+      r.board!.deliveryTx = d.tx;
+      r.board!.ciphertextHash = keccak256(d.ciphertext);
+      r.outcome = reasons.length ? 'INVALID_DELIVERY' : 'DELIVERED';
+      this.o.log({ kind: 'delivery', simulated: r.simulated, key: r.key, flowId: r.flowId, payload, reasons });
+      this.save(r);
+      await this.event(r, 'BOARD_DELIVERY_READ', { tx: d.tx, ciphertextHash: r.board!.ciphertextHash, commitmentMatched: r.board!.commitmentMatched, reasons });
+      // A complaint must clearly postdate the delivery it is about.
+      if (r.outcome !== 'DELIVERED' || r.falseClaim) await sleep(d.at * 1000 + skew + 1500 - Date.now());
+    }
+    const lie = r.falseClaim === true;
+    const body: ReceiptBody = {
+      flowId: r.flowId!, paymentRequestId: r.paymentRequestId!, termsHash: r.termsHash!, outcome: lie ? 'NOT_DELIVERED' : r.outcome ?? 'NOT_DELIVERED',
+      deliveredPayloadHash: lie ? null : r.payloadHash ?? null, attempts: [],
+      boardDeliveryTx: lie ? null : r.board!.deliveryTx ?? null, ciphertextHash: lie ? null : r.board!.ciphertextHash ?? null, commitmentMatched: lie ? false : r.board!.commitmentMatched ?? false,
+      signedAt: new Date().toISOString(),
+    };
+    r.receipt = { ...body, buyerSig: await signCanonical(this.o.account, body) };
+    r.stage = 'signed';
+    this.save(r);
   }
 
   private async receive(r: OrderRecord) {

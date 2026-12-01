@@ -4,12 +4,13 @@ import Database from 'better-sqlite3';
 
 export type Db = Database.Database;
 
-/** Spec §6, plus: simulated on every record, full signed receipt body, received_raw (what the seller got on-chain), poll bookkeeping in meta. */
+/** Spec §6, plus: simulated on every record, full signed receipt body, received_raw (what the seller got on-chain), poll bookkeeping in meta.
+ * Board rows (addendum A) carry their own label: a SIMULATED payment can have a real board transaction. */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY, seller_id TEXT NOT NULL, flow_id TEXT NOT NULL UNIQUE, payment_request_id TEXT NOT NULL,
   terms_json TEXT NOT NULL, terms_hash TEXT NOT NULL, price_usd REAL NOT NULL, sla_seconds INTEGER NOT NULL,
-  created_at TEXT NOT NULL, simulated INTEGER NOT NULL, induced_fault TEXT, induced_reporting_off INTEGER NOT NULL DEFAULT 0
+  created_at TEXT NOT NULL, simulated INTEGER NOT NULL, induced_fault TEXT, induced_reporting_off INTEGER NOT NULL DEFAULT 0, induced_false_claim INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS payments (
   order_id TEXT PRIMARY KEY REFERENCES orders(id), status TEXT, status_reason TEXT, tx_hash TEXT, network TEXT, payer TEXT,
@@ -40,6 +41,17 @@ CREATE TABLE IF NOT EXISTS anchors (
   tx_hash TEXT, uri TEXT NOT NULL, anchored_at TEXT NOT NULL,
   PRIMARY KEY (case_id, chain_id)
 );
+CREATE TABLE IF NOT EXISTS board_commitments (
+  order_id TEXT PRIMARY KEY REFERENCES orders(id), commitment TEXT NOT NULL, deliver_by TEXT NOT NULL, commit_tx TEXT, committed_at TEXT NOT NULL, simulated INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS board_deliveries (
+  order_id TEXT PRIMARY KEY REFERENCES orders(id), ciphertext_hash TEXT NOT NULL, ciphertext_hex TEXT NOT NULL, deliver_tx TEXT, delivered_at TEXT NOT NULL,
+  late INTEGER NOT NULL, simulated INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS board_reveals (
+  order_id TEXT PRIMARY KEY REFERENCES orders(id), ephemeral_priv TEXT NOT NULL, reveal_tx TEXT, revealed_at TEXT NOT NULL, key_matches INTEGER NOT NULL,
+  decrypted_hash TEXT, commitment_match INTEGER NOT NULL, schema_valid INTEGER NOT NULL, simulated INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS events (
   id TEXT PRIMARY KEY, order_id TEXT, source TEXT NOT NULL, type TEXT NOT NULL, payload_json TEXT NOT NULL, at TEXT NOT NULL,
   simulated INTEGER NOT NULL
@@ -56,5 +68,7 @@ export function openDb(file: string): Db {
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
+  const columns = db.pragma('table_info(orders)') as { name: string }[];
+  if (!columns.some((c) => c.name === 'induced_false_claim')) db.exec('ALTER TABLE orders ADD COLUMN induced_false_claim INTEGER NOT NULL DEFAULT 0');
   return db;
 }

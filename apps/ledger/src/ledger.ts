@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { isAddressEqual, type Address } from 'viem';
+import { isAddressEqual, type Address, type Hex } from 'viem';
 import { z } from 'zod';
 import {
-  deliveryAttemptSchema, hash32, hashCanonical, termsSchema, verifyCanonical,
-  type BuyerEvent, type SellerEvent, type SignedReceipt,
+  deliveryAttemptSchema, hash32, hashCanonical, orderIdOf, termsSchema, verifyCanonical, verifyPublicly,
+  type BoardEvent, type BuyerEvent, type PublicCheck, type ReceiptBody, type Terms, type SellerEvent, type SignedReceipt,
 } from '@dl/shared';
 import { HspBlockedError, SETTLED, TERMINAL, findAll, type HspClient, type PaymentStatus } from '@dl/hsp';
 import type { Db } from './db.ts';
-import { HEARTBEAT_GAP_SEC, OUTFLOW_EARLY_MS, RULE_VERSION, deadlineOf, decide, sellerStats, type SellerStats, type Verdict } from './rules.ts';
+import { HEARTBEAT_GAP_SEC, OUTFLOW_EARLY_MS, RULE_VERSION, deadlineOf, decide, sellerStats, type Decision, type RuleInput, type SellerStats, type Verdict } from './rules.ts';
+import { RULE_VERSION_2, decideV2, dueOf } from './rules-v2.ts';
 
 export interface LedgerConfig {
   db: Db;
@@ -16,6 +17,10 @@ export interface LedgerConfig {
   sellers: Record<string, Address>;
   outflowWindowSec: number;
   graceSec: number;
+  /** 1 = receipts only (default), 2 = chain witness. */
+  ruleVersion?: 1 | 2;
+  revealWindowSec?: number;
+  clockSkewMs?: number;
   /** Answers for SIMULATED orders living next to real ones; without it they are never polled. */
   simClient?: HspClient;
   now?: () => number;
@@ -35,7 +40,7 @@ export interface ObservedTransfer {
 }
 
 const orderCreated = z.object({
-  paymentRequestId: z.string().min(1), terms: termsSchema, termsHash: hash32, inducedFault: z.enum(['fail', 'timeout']).nullable(),
+  paymentRequestId: z.string().min(1), terms: termsSchema, termsHash: hash32, inducedFault: z.enum(['fail', 'timeout', 'garbage']).nullable(),
 });
 const upstream = z.object({
   receivedRaw: z.string().regex(/^\d+$/),
@@ -84,11 +89,12 @@ export class Ledger {
         const { terms, termsHash, paymentRequestId, inducedFault } = d.data;
         if (hashCanonical(terms) !== termsHash) throw new IngestError(422, 'termsHash does not match terms');
         const known = this.c.sellers[e.sellerId];
+        if (terms.buyer && !isAddressEqual(terms.buyer, this.c.buyer)) throw new IngestError(422, 'unknown buyer');
         if (!known || terms.sellerId !== e.sellerId || !isAddressEqual(terms.payTo, known)) throw new IngestError(422, 'seller identity mismatch');
         const old = this.db.prepare('SELECT terms_hash FROM orders WHERE id = ?').get(e.flowId) as { terms_hash: string } | undefined;
         if (old && old.terms_hash !== termsHash) throw new IngestError(409, 'order already recorded with other terms');
         if (!this.record(e.id, e.flowId, 'seller', e.type, e, e.at) || old) return;
-        this.db.prepare('INSERT INTO orders VALUES (?,?,?,?,?,?,?,?,?,?,?,0)').run(
+        this.db.prepare('INSERT INTO orders VALUES (?,?,?,?,?,?,?,?,?,?,?,0,0)').run(
           e.flowId, e.sellerId, e.flowId, paymentRequestId, JSON.stringify(terms), termsHash, terms.priceUsd, terms.slaSeconds,
           e.at, Number(e.simulated || this.c.client.simulated), inducedFault,
         );
@@ -119,6 +125,7 @@ export class Ledger {
       if (!this.hasOrder(e.flowId)) throw new IngestError(404, 'unknown order');
       if (!this.record(e.id, e.flowId, 'buyer', e.type, e, e.at)) return;
       if (e.type === 'REPORTING_OFF') this.db.prepare('UPDATE orders SET induced_reporting_off = 1 WHERE id = ?').run(e.flowId);
+      if (e.type === 'DEMO_FALSE_CLAIM') this.db.prepare('UPDATE orders SET induced_false_claim = 1 WHERE id = ?').run(e.flowId);
       if (e.type === 'APPROVAL') {
         const d = e.data as { payer?: unknown; tokenTotalRaw?: unknown };
         if (typeof d.payer === 'string' && typeof d.tokenTotalRaw === 'string') {
@@ -259,45 +266,155 @@ export class Ledger {
     for (const id of ids) this.db.transaction(() => this.reconcileOne(id))();
   }
 
-  private reconcileOne(id: string): void {
+  private get version(): 1 | 2 {
+    return this.c.ruleVersion ?? RULE_VERSION;
+  }
+
+  /** What a rule version says about the recorded facts right now. Pure rules, no side effects. */
+  decideAs(version: 1 | 2, id: string): (Decision & { simulated: number }) | null {
+    const x = this.ruleInput(id);
+    if (!x) return null;
+    if (version === 1) return { ...decide(x.input), simulated: x.simulated };
+    const b = this.boardRows(id);
+    const at = this.db.prepare("SELECT max(at) AS at FROM events WHERE order_id = ? AND source = 'ledger' AND type = 'RECEIPT_RECEIVED'").get(id) as { at: string | null };
+    const r = x.input.receipt;
+    const d = decideV2({
+      ...x.input,
+      commitment: b.commitment && { committedAt: Date.parse(b.commitment.committed_at), deliverBy: Date.parse(b.commitment.deliver_by) },
+      delivery: b.delivery && { at: Date.parse(b.delivery.delivered_at) },
+      reveal: b.reveal && { keyMatches: b.reveal.key_matches === 1, commitmentMatch: b.reveal.commitment_match === 1, schemaValid: b.reveal.schema_valid === 1 },
+      receipt: r && { ...r, receivedAt: at.at ? Date.parse(at.at) : r.signedAt, commitmentMatched: (x.body as Partial<ReceiptBody>).commitmentMatched === true && (x.body as Partial<ReceiptBody>).ciphertextHash === b.delivery?.ciphertext_hash },
+      chainSeenUntil: Number(this.getMeta('board:seen') ?? 0), revealWindowSec: this.c.revealWindowSec ?? 300, clockSkewMs: this.c.clockSkewMs ?? 15_000,
+    });
+    return { ...d, simulated: x.simulated };
+  }
+
+  private ruleInput(id: string): { input: RuleInput; simulated: number; body: unknown } | null {
     const o = this.db.prepare('SELECT o.sla_seconds, p.* FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.id = ?').get(id) as
       { sla_seconds: number; simulated: number; status: string | null; settled_at: string | null; received_raw: string | null; token_total_raw: string | null } | undefined;
-    if (!o) return;
+    if (!o) return null;
     const settledAt = o.settled_at ? Date.parse(o.settled_at) : null;
     const { graceSec, outflowWindowSec } = this.c;
     const deadline = deadlineOf({ settledAt, slaSeconds: o.sla_seconds, graceSec });
     // A simulated buyer's heartbeats never cover a real order, nor the other way round.
     const beats = settledAt === null || deadline === null ? [] : (this.db.prepare("SELECT ts FROM heartbeats WHERE agent = 'buyer' AND simulated = ? AND ts BETWEEN ? AND ?")
       .all(o.simulated, new Date(settledAt).toISOString(), new Date(deadline).toISOString()) as { ts: string }[]).map((h) => Date.parse(h.ts));
-    const r = this.db.prepare('SELECT outcome, sig_valid, terms_match, signed_at FROM receipts WHERE order_id = ?').get(id) as
-      { outcome: 'DELIVERED' | 'NOT_DELIVERED' | 'INVALID_DELIVERY'; sig_valid: number; terms_match: number; signed_at: string } | undefined;
+    const r = this.db.prepare('SELECT outcome, sig_valid, terms_match, signed_at, body_json FROM receipts WHERE order_id = ?').get(id) as
+      { outcome: 'DELIVERED' | 'NOT_DELIVERED' | 'INVALID_DELIVERY'; sig_valid: number; terms_match: number; signed_at: string; body_json: string } | undefined;
     const failed = this.db.prepare('SELECT count(*) AS n FROM delivery_attempts WHERE order_id = ? AND (error IS NOT NULL OR http_status IS NULL OR http_status <> 200)').get(id) as { n: number };
     const transfers = this.db.prepare('SELECT amount_raw, block_time FROM transfers WHERE order_id = ?').all(id) as { amount_raw: string; block_time: string }[];
     const received = o.received_raw ?? o.token_total_raw;
-    const d = decide({
+    const input: RuleInput = {
       now: Date.parse(this.now()), status: o.status, settledAt, slaSeconds: o.sla_seconds, graceSec, outflowWindowSec,
       receivedRaw: received === null ? null : BigInt(received),
       transfers: transfers.map((t) => ({ amountRaw: BigInt(t.amount_raw), at: Date.parse(t.block_time) })),
       receipt: r ? { outcome: r.outcome, sigValid: r.sig_valid === 1, termsMatch: r.terms_match === 1, signedAt: Date.parse(r.signed_at) } : null,
       failedAttempts: failed.n, heartbeats: beats,
-    });
+    };
+    return { input, simulated: o.simulated, body: r ? JSON.parse(r.body_json) : {} };
+  }
+
+  private reconcileOne(id: string): void {
+    const d = this.decideAs(this.version, id);
+    if (!d) return;
     const flags = JSON.stringify(d.flags);
     const old = this.db.prepare('SELECT verdict, flags_json, rule_fired, rule_version FROM verdicts WHERE order_id = ?').get(id) as
       { verdict: string; flags_json: string; rule_fired: string; rule_version: number } | undefined;
-    if (old && old.verdict === d.verdict && old.flags_json === flags && old.rule_fired === d.rule && old.rule_version === RULE_VERSION) return;
-    this.db.prepare('INSERT OR REPLACE INTO verdicts VALUES (?,?,?,?,?,?,?)').run(id, d.verdict, flags, d.rule, RULE_VERSION, this.now(), o.simulated);
-    this.note(id, 'VERDICT', { from: old?.verdict ?? null, to: d.verdict, flags: d.flags, rule: d.rule, ruleVersion: RULE_VERSION });
+    if (old && old.verdict === d.verdict && old.flags_json === flags && old.rule_fired === d.rule && old.rule_version === this.version) return;
+    this.db.prepare('INSERT OR REPLACE INTO verdicts VALUES (?,?,?,?,?,?,?)').run(id, d.verdict, flags, d.rule, this.version, this.now(), d.simulated);
+    this.note(id, 'VERDICT', { from: old?.verdict ?? null, to: d.verdict, flags: d.flags, rule: d.rule, ruleVersion: this.version });
+  }
+
+  // --- DeliveryBoard (addendum A) ---
+
+  boardOrder(flowId: string): { sellerId: string; payTo: Address; terms: Terms } | null {
+    const row = this.db.prepare('SELECT seller_id, terms_json FROM orders WHERE id = ?').get(flowId) as { seller_id: string; terms_json: string } | undefined;
+    if (!row) return null;
+    const terms = JSON.parse(row.terms_json) as Terms;
+    return { sellerId: row.seller_id, payTo: terms.payTo, terms };
+  }
+  private readonly flowByBoardId = new Map<string, string>();
+  private flowOfBoard(orderId: string): string | null {
+    if (!this.flowByBoardId.has(orderId)) {
+      for (const { id } of this.db.prepare('SELECT id FROM orders').all() as { id: string }[]) this.flowByBoardId.set(orderIdOf(id), id);
+    }
+    return this.flowByBoardId.get(orderId) ?? null;
+  }
+  boardRows(id: string): { commitment: Record<string, any> | null; delivery: Record<string, any> | null; reveal: Record<string, any> | null } {
+    const one = (table: string) => (this.db.prepare(`SELECT * FROM ${table} WHERE order_id = ?`).get(id) as Record<string, any> | undefined) ?? null;
+    return { commitment: one('board_commitments'), delivery: one('board_deliveries'), reveal: one('board_reveals') };
+  }
+  boardSeen(id: string, kind: BoardEvent['kind']): { tx: string | null; at: string } | null {
+    const b = this.boardRows(id);
+    if (kind === 'committed') return b.commitment && { tx: b.commitment.commit_tx, at: b.commitment.committed_at };
+    if (kind === 'delivered') return b.delivery && { tx: b.delivery.deliver_tx, at: b.delivery.delivered_at };
+    return b.reveal && { tx: b.reveal.reveal_tx, at: b.reveal.revealed_at };
+  }
+
+  /** Stores one board event. Commitments that differ from the order's terms are noted but never used. */
+  applyBoard(e: BoardEvent, simulated: boolean): void {
+    const id = this.flowOfBoard(e.orderId);
+    if (!id) return;
+    const { terms } = this.boardOrder(id)!;
+    const at = new Date(e.at * 1000).toISOString();
+    const sim = Number(simulated);
+    this.db.transaction(() => {
+      if (e.kind === 'committed') {
+        const same = isAddressEqual(e.seller, terms.payTo) && isAddressEqual(e.buyer, this.c.buyer) && e.commitment === terms.commitment && e.deliverBy === terms.deliverBy;
+        if (!same) return this.record(`board-mismatch:${e.orderId}`, id, 'ledger', 'BOARD_MISMATCH', { tx: e.tx, seller: e.seller }, this.now());
+        const n = this.db.prepare('INSERT OR IGNORE INTO board_commitments VALUES (?,?,?,?,?,?)').run(id, e.commitment, new Date(e.deliverBy * 1000).toISOString(), e.tx, at, sim).changes;
+        if (n) this.note(id, 'BOARD_COMMITTED', { tx: e.tx, simulated });
+        return;
+      }
+      const b = this.boardRows(id);
+      if (!b.commitment) return;
+      if (e.kind === 'delivered') {
+        const n = this.db.prepare('INSERT OR IGNORE INTO board_deliveries VALUES (?,?,?,?,?,?,?)').run(id, e.ciphertextHash, e.ciphertext, e.tx, at, Number(e.late), sim).changes;
+        if (n) this.note(id, 'BOARD_DELIVERED', { tx: e.tx, simulated });
+        return;
+      }
+      if (!b.delivery || b.reveal) return;
+      const v = this.openDelivery(id, e.ephemeralPrivKey);
+      this.db.prepare('INSERT OR IGNORE INTO board_reveals VALUES (?,?,?,?,?,?,?,?,?)').run(id, e.ephemeralPrivKey, e.tx, at, Number(v.keyMatches), v.payloadHash, Number(v.commitmentMatch), Number(v.schemaValid), sim);
+      this.note(id, 'BOARD_REVEALED', { tx: e.tx, simulated, commitmentMatch: v.commitmentMatch, schemaValid: v.schemaValid });
+    })();
+    this.reconcile(id);
+  }
+  setBoardSeen(unixSeconds: number): void {
+    this.setMeta('board:seen', String(unixSeconds * 1000));
+  }
+  private openDelivery(id: string, ephemeralPrivKey: Hex): PublicCheck {
+    const b = this.boardRows(id);
+    const { terms } = this.boardOrder(id)!;
+    return verifyPublicly({
+      orderId: orderIdOf(id), ciphertext: b.delivery!.ciphertext_hex, ephemeralPrivKey, buyer: this.c.buyer, buyerPubKey: terms.buyerPubKey ?? '0x',
+      commitment: b.commitment!.commitment, terms, deliveredAt: Date.parse(b.delivery!.delivered_at) / 1000,
+    });
+  }
+  /** The public verifier: revealed key + on-chain ciphertext + buyer public key. No private keys. */
+  publicCheck(id: string): (PublicCheck & { commitment: string; ciphertextHash: string }) | null {
+    const b = this.boardRows(id);
+    if (!b.reveal || !b.delivery || !b.commitment) return null;
+    return { ...this.openDelivery(id, b.reveal.ephemeral_priv), commitment: b.commitment.commitment, ciphertextHash: b.delivery.ciphertext_hash };
+  }
+  /** Buyers whose NOT_DELIVERED receipt is contradicted by the chain. A pattern is a reason to look. */
+  buyers(): { address: string; orders: number; claimsContradicted: number; escalation: 'REFER_TO_REVIEW' | null }[] {
+    const rows = this.verdictRows();
+    const n = rows.filter((r) => r.verdict === 'BUYER_CLAIM_CONTRADICTED').length;
+    return [{ address: this.c.buyer, orders: rows.length, claimsContradicted: n, escalation: n >= 3 ? 'REFER_TO_REVIEW' : null }];
   }
 
   verdictRows(): { id: string; sellerId: string; verdict: Verdict; flags: string[]; simulated: boolean; anchoredOn: number[]; deadline: number | null }[] {
     const rows = this.db.prepare(
-      `SELECT o.id, o.seller_id, o.simulated, o.sla_seconds, p.settled_at, v.verdict, v.flags_json,
+      `SELECT o.id, o.seller_id, o.simulated, o.sla_seconds, p.settled_at, v.verdict, v.flags_json, c.deliver_by,
          (SELECT group_concat(a.chain_id) FROM anchors a WHERE a.order_id = o.id) AS chains
-       FROM orders o JOIN payments p ON p.order_id = o.id JOIN verdicts v ON v.order_id = o.id ORDER BY o.created_at`,
-    ).all() as { id: string; seller_id: string; simulated: number; sla_seconds: number; settled_at: string | null; verdict: Verdict; flags_json: string; chains: string | null }[];
+       FROM orders o JOIN payments p ON p.order_id = o.id JOIN verdicts v ON v.order_id = o.id LEFT JOIN board_commitments c ON c.order_id = o.id ORDER BY o.created_at`,
+    ).all() as { deliver_by: string | null; id: string; seller_id: string; simulated: number; sla_seconds: number; settled_at: string | null; verdict: Verdict; flags_json: string; chains: string | null }[];
     return rows.map((r) => ({
       id: r.id, sellerId: r.seller_id, verdict: r.verdict, flags: JSON.parse(r.flags_json), simulated: r.simulated === 1, anchoredOn: r.chains?.split(',').map(Number) ?? [],
-      deadline: deadlineOf({ settledAt: r.settled_at ? Date.parse(r.settled_at) : null, slaSeconds: r.sla_seconds, graceSec: this.c.graceSec }),
+      deadline: this.version === 2 && r.settled_at && r.deliver_by
+        ? dueOf({ settledAt: Date.parse(r.settled_at), slaSeconds: r.sla_seconds, deliverBy: Date.parse(r.deliver_by) }) + this.c.graceSec * 1000
+        : deadlineOf({ settledAt: r.settled_at ? Date.parse(r.settled_at) : null, slaSeconds: r.sla_seconds, graceSec: this.c.graceSec }),
     }));
   }
 
@@ -325,7 +442,7 @@ export class Ledger {
     this.db.prepare('DELETE FROM meta WHERE key = ?').run(key);
   }
   ruleInfo() {
-    return { ruleVersion: RULE_VERSION, graceSec: this.c.graceSec, outflowWindowSec: this.c.outflowWindowSec, heartbeatGapSec: HEARTBEAT_GAP_SEC };
+    return { ruleVersion: this.version, revealWindowSec: this.c.revealWindowSec ?? 300, graceSec: this.c.graceSec, outflowWindowSec: this.c.outflowWindowSec, heartbeatGapSec: HEARTBEAT_GAP_SEC };
   }
 
   getMeta(key: string): string | null {
@@ -337,7 +454,7 @@ export class Ledger {
 
   listOrders(): unknown[] {
     return this.db.prepare(
-      `SELECT o.id, o.seller_id, o.price_usd, o.created_at, o.simulated, o.induced_fault, o.induced_reporting_off, p.status, p.tx_hash, p.settled_at,
+      `SELECT o.id, o.seller_id, o.price_usd, o.created_at, o.simulated, o.induced_fault, o.induced_reporting_off, o.induced_false_claim, p.status, p.tx_hash, p.settled_at,
          p.attribution_verified, r.outcome, r.sig_valid, v.verdict, v.flags_json, v.rule_fired, v.decided_at, (SELECT count(*) FROM anchors a WHERE a.order_id = o.id) AS anchors, (SELECT count(*) FROM transfers t WHERE t.order_id = o.id) AS transfers,
          (SELECT count(*) FROM delivery_attempts a WHERE a.order_id = o.id) AS attempts
        FROM orders o JOIN payments p ON p.order_id = o.id LEFT JOIN receipts r ON r.order_id = o.id
@@ -356,6 +473,9 @@ export class Ledger {
       attempts: all('SELECT * FROM delivery_attempts WHERE order_id = ? ORDER BY n'),
       receipt: this.db.prepare('SELECT * FROM receipts WHERE order_id = ?').get(id) ?? null,
       verdict: this.db.prepare('SELECT * FROM verdicts WHERE order_id = ?').get(id) ?? null,
+      /** What rule version 1 would say about the same records; shown for comparison only. */
+      v1: this.version === 2 ? (({ verdict, rule }) => ({ verdict, rule }))(this.decideAs(1, id)!) : null,
+      board: this.boardRows(id),
       anchors: all('SELECT * FROM anchors WHERE order_id = ?'),
       events: all('SELECT * FROM events WHERE order_id = ? ORDER BY at, rowid'),
     };

@@ -18,6 +18,12 @@ export const termsSchema = z.object({
   requestHash: hash32,
   sellerId: z.string().min(1),
   payTo: address,
+  // Chain witness (addendum A): present when the seller commits to its payload before payment.
+  buyer: address.optional(),
+  buyerPubKey: hex.optional(),
+  commitment: hash32.optional(),
+  /** Unix seconds. */
+  deliverBy: z.number().int().positive().optional(),
 });
 export type Terms = z.infer<typeof termsSchema>;
 
@@ -48,6 +54,9 @@ export const receiptBodySchema = z.object({
   outcome: z.enum(['DELIVERED', 'NOT_DELIVERED', 'INVALID_DELIVERY']),
   deliveredPayloadHash: hash32.nullable(),
   attempts: z.array(deliveryAttemptSchema),
+  boardDeliveryTx: hash32.nullable().optional(),
+  ciphertextHash: hash32.nullable().optional(),
+  commitmentMatched: z.boolean().optional(),
   signedAt: timestamp,
 });
 export type ReceiptBody = z.infer<typeof receiptBodySchema>;

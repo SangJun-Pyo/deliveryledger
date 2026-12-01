@@ -5,7 +5,7 @@ const base = { id: z.uuid(), flowId: z.string().min(1), at: timestamp, induced: 
 
 export const sellerEventSchema = z.object({
   ...base,
-  type: z.enum(['ORDER_CREATED', 'PAYMENT_OBSERVED', 'DELIVERY_SERVED', 'DELIVERY_FAILED', 'UPSTREAM_TRANSFER_SENT', 'UPSTREAM_TRANSFER_FAILED']),
+  type: z.enum(['ORDER_CREATED', 'PAYMENT_OBSERVED', 'DELIVERY_SERVED', 'DELIVERY_FAILED', 'BOARD_COMMITTED', 'BOARD_DELIVERED', 'BOARD_REVEALED', 'BOARD_ERROR', 'UPSTREAM_TRANSFER_SENT', 'UPSTREAM_TRANSFER_FAILED']),
   sellerId: z.string().min(1),
   simulated: z.boolean(),
 });
@@ -13,7 +13,7 @@ export type SellerEvent = z.infer<typeof sellerEventSchema>;
 
 export const buyerEventSchema = z.object({
   ...base,
-  type: z.enum(['POLICY_DECISION', 'APPROVAL', 'SIGNED', 'PAYMENT_SUBMITTED', 'PAYMENT_SETTLED', 'DELIVERY_ATTEMPT', 'REPORTING_OFF']),
+  type: z.enum(['POLICY_DECISION', 'APPROVAL', 'SIGNED', 'PAYMENT_SUBMITTED', 'PAYMENT_SETTLED', 'DELIVERY_ATTEMPT', 'BOARD_DELIVERY_READ', 'DEMO_FALSE_CLAIM', 'REPORTING_OFF']),
   simulated: z.boolean(),
 });
 export type BuyerEvent = z.infer<typeof buyerEventSchema>;

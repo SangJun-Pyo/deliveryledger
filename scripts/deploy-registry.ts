@@ -1,7 +1,7 @@
-// Deploys EvidenceRegistry to ANCHOR_CHAIN. Mainnet needs an explicit --mainnet. Run `pnpm build:contracts` first.
+// Deploys EvidenceRegistry (or DeliveryBoard with --board) to ANCHOR_CHAIN. Mainnet needs an explicit --mainnet. Run `pnpm build:contracts` first.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createWalletClient, formatEther, http, publicActions, type Abi, type Hex } from 'viem';
+import { createWalletClient, formatEther, getAddress, http, publicActions, type Abi, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { findRoot, loadEnv, redactSecrets, requireKey } from '@dl/shared';
 import { anchorRpc } from './lib/services.ts';
@@ -13,8 +13,9 @@ async function main() {
   if ((env.ANCHOR_CHAIN === 'hsk-mainnet') !== mainnetFlag) {
     throw new Error(mainnetFlag ? '--mainnet given but ANCHOR_CHAIN is hsk-testnet' : 'ANCHOR_CHAIN is hsk-mainnet: pass --mainnet to confirm');
   }
-  if (env.EVIDENCE_REGISTRY_ADDRESS) throw new Error(`EVIDENCE_REGISTRY_ADDRESS is already set (${env.EVIDENCE_REGISTRY_ADDRESS}); clear it to deploy another`);
-  const file = join(root, 'contracts', 'out', 'EvidenceRegistry.sol', 'EvidenceRegistry.json');
+  const [name, variable] = process.argv.includes('--board') ? (['DeliveryBoard', 'DELIVERY_BOARD_ADDRESS'] as const) : (['EvidenceRegistry', 'EVIDENCE_REGISTRY_ADDRESS'] as const);
+  if (env[variable]) throw new Error(`${variable} is already set (${env[variable]}); clear it to deploy another`);
+  const file = join(root, 'contracts', 'out', `${name}.sol`, `${name}.json`);
   if (!existsSync(file)) throw new Error('Run pnpm build:contracts first');
   const artifact = JSON.parse(readFileSync(file, 'utf8')) as { abi: Abi; bytecode: { object: Hex } };
   const { chainId, rpcUrl } = anchorRpc(env);
@@ -28,7 +29,7 @@ async function main() {
   console.log(`deploy tx ${hash}`);
   const receipt = await client.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success' || !receipt.contractAddress) throw new Error('deployment reverted');
-  console.log(`EVIDENCE_REGISTRY_ADDRESS=${receipt.contractAddress}`);
+  console.log(`${variable}=${getAddress(receipt.contractAddress)}`);
 }
 
 main().catch((e) => {

@@ -6,7 +6,7 @@ HSP settles the payment. DeliveryLedger proves what was delivered.
 
 HSK Chain Horizon Hackathon, Seoul. Track 2: Agent Payments & A2A Settlement (HSP). Team `FinVibe`.
 
-> **Status, 1 December 2026: mock only.** The code is complete and has been exercised end to end with an offline mock of HSP. **No real HSP payment has been made and no contract has been deployed yet.** Our access to the HSP QA endpoint is waiting for IP allowlisting. Every mock record is stored with `simulated = 1` and shown as `SIMULATED`. Transaction links and contract addresses are marked TODO until they exist.
+> **Status, 1 December 2026: mock only.** The code runs end to end against an offline mock of HSP. **No real HSP payment has been made and no contract has been deployed yet.** Our access to the HSP QA endpoint is waiting for IP allowlisting. Every mock record is stored with `simulated = 1` and shown as `SIMULATED`. Transaction links and contract addresses are marked TODO until they exist.
 
 ## The problem
 

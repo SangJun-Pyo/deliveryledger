@@ -9,7 +9,7 @@ Every TODO is filled from real results. Do not submit a TODO, and remove any sen
 | Name | DeliveryLedger |
 | Team / merchant_name | FinVibe |
 | Track | Track 2: Agent Payments & A2A Settlement (HSP) |
-| One-liner | HSP settles the payment. DeliveryLedger shows what was delivered. |
+| One-liner | HSP settles the payment. DeliveryLedger proves what was delivered. |
 | Git | TODO |
 | Video | TODO |
 | Live dashboard | TODO |

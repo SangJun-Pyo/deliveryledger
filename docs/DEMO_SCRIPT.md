@@ -40,7 +40,7 @@ Record in this order, not in script order: the terminal run has to exist before 
 | 0:50-1:05 | E | Here the money settled too, but the buyer stopped reporting, also on purpose. We do not guess. Insufficient evidence: confirm the receipt first. |
 | 1:05-1:20 | F | One exception is not an accusation. A pattern is a reason to look. This seller keeps failing to deliver, so it is referred to human review. [If simulated rows are included: Some of these orders are simulated, and labeled.] |
 | 1:20-1:38 | G, H | Every case is frozen as an evidence bundle. My browser recomputes the hash, and it matches the one anchored on HSK Chain. |
-| 1:38-1:45 | I | HSP settles the payment. DeliveryLedger shows what was delivered. |
+| 1:38-1:45 | I | HSP settles the payment. DeliveryLedger proves what was delivered. |
 
 ## If real payments are not possible in time
 

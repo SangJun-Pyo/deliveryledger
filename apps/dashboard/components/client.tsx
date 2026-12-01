@@ -9,7 +9,7 @@ export function Nav() {
   const path = usePathname();
   return (
     <nav className="flex flex-wrap gap-1 font-semibold">
-      {[['/', 'Orders'], ['/compare', 'Compare'], ['/sellers', 'Sellers']].map(([href, label]) => {
+      {[['/lab', 'Lab'], ['/proof', 'Proof'], ['/', 'Orders'], ['/compare', 'Compare'], ['/sellers', 'Sellers']].map(([href, label]) => {
         const on = href === '/' ? path === '/' || path.startsWith('/orders') || path.startsWith('/evidence') : path.startsWith(href!);
         return <Link key={href} href={href!} aria-current={on ? 'page' : undefined} className={`rounded px-3 py-1.5 ${on ? 'bg-ink text-page' : 'text-muted hover:text-ink'}`}>{label}</Link>;
       })}

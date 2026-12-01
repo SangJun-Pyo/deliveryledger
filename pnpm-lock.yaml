@@ -80,6 +80,9 @@ importers:
 
   apps/dashboard:
     dependencies:
+      '@noble/curves':
+        specifier: 1.9.1
+        version: 1.9.1
       canonicalize:
         specifier: ^5.1.0
         version: 5.1.0

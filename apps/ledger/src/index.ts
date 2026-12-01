@@ -8,5 +8,6 @@ export * from './rules-v3.ts';
 export * from './relay.ts';
 export * from './board-watcher.ts';
 export * from './evidence.ts';
+export * from './public-case.ts';
 export * from './anchor.ts';
 export * from './explain.ts';

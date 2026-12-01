@@ -1,6 +1,6 @@
 # DeliveryLedger
 
-`docs/SPEC.md` is the source of truth; `docs/SPEC_ADDENDUM_A.md` wins for delivery, `docs/SPEC_ADDENDUM_B.md` wins over both (RULE_VERSION 3).
+`docs/SPEC.md` is the source of truth; `docs/SPEC_ADDENDUM_A.md` wins for delivery, `docs/SPEC_ADDENDUM_B.md` wins over both (RULE_VERSION 3), `docs/SPEC_ADDENDUM_C.md` covers the public lab, proof page and video (server host redacted; it is in `.env` as PUBLIC_HOST).
 **When the human says HSP is approved: commit, stop, do addendum B §5 first.** B4 (bond) only after a real HSP payment and real T1/T5. Live HSP MCP schemas override it (then update the spec).
 Deadline: 2026-12-03 13:00 KST (internal 12:00). Team / merchant_name: exactly `FinVibe`.
 
@@ -36,7 +36,8 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `pnpm demo:hero:mock --keep` + `pnpm dashboard:dev`: look at the UI offline
 - `pnpm demo:batch --real N --sim N` (per seller; stop `serve` first)
 - `pnpm test:contracts`, `pnpm build:contracts`, `pnpm deploy:registry [--mainnet]`, `pnpm deploy:board`
-- `docker compose up -d --build`, then `docker compose run --rm hero`
+- `docker compose up -d --build`: public site (caddy, dashboard, lab). Real HSP: `docker compose --profile hsp up -d ledger seller`, `docker compose run --rm hero`; `docker compose stop lab` first (same operator wallet)
+- `DL_DATA_DIR=data/lab HSP_MODE=mock pnpm lab`: backend of /lab; `pnpm lab:export`: replay file from the newest recorded run (`apps/dashboard/replays`, generated)
 - `pnpm measure`: `docs/COST_LATENCY.md` and the README cost block from chain receipts; never edit by hand
 - `pnpm report`: fills the README results and board blocks; never edit those blocks by hand
 - `pnpm serve [ledger|seller]`, `pnpm buy -- --key K "request"`: real HSP only
@@ -65,6 +66,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - v2 refines addendum §4 so that "proven" stays true: deadline = max(deliverBy, settlement + SLA) + grace; absence counts only up to the last board block read; complaints signed before the delivery (15 s clock tolerance) are ignored; the reveal window runs from the receipt's arrival; a revealed key that does not fit the ciphertext is no reveal.
 - The v2 payload has no flowId/termsHash (it is committed before the order exists); the order binding is the seller-signed on-chain commitment, and termsHash covers the commitment.
 - Payment window (commitment to payment): 300 s on real HSP, 120 s simulated, unless `PAYMENT_WINDOW_SEC` is set. The hero waits up to 12 min for anchors on real HSP.
+- Public exposure: only the paths in `Caddyfile`. The lab is always `HSP_MODE=mock`, visitor runs are limited (1/min, 30/day, 0.03 HSK floor, T1/T2/T5, no visitor input reaches keys or addresses). /lab verifies in the visitor's browser (`apps/dashboard/lib/verify.ts`, independent of `packages/shared`, tested against it).
 - The seller delivers when it sees the settlement itself, never because the buyer asks. It reveals only voluntarily while the ledger records a dispute.
 - Board rows carry their own `simulated` label: a SIMULATED payment can have a real board transaction.
 - Simulated cases are frozen but never anchored. A receipt with a bad signature counts as no receipt.

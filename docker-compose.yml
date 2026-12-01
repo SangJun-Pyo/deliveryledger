@@ -1,5 +1,8 @@
-# Only the dashboard is published. Ledger and seller stay on the internal network.
-# INGEST_TOKEN must be set in .env. Restarts are capped: a non-allowlisted machine must not hammer HSP.
+# Public: caddy only (80, 443), and it reaches nothing but the dashboard. Lab, ledger and seller stay on the internal network.
+#   docker compose up -d                                   public site: caddy, dashboard, lab (simulated payments, real DeliveryBoard)
+#   docker compose --profile hsp up -d ledger seller       real HSP services; only after the allowlist is approved
+#   docker compose run --rm hero                           hero run on real HSP
+# INGEST_TOKEN and PUBLIC_HOST must be set in .env. The lab shares the operator wallet: stop it during a real hero run.
 x-service: &service
   build: { context: ., target: services }
   image: deliveryledger-services
@@ -7,10 +10,50 @@ x-service: &service
   init: true
   restart: on-failure:2
   volumes: ["./data:/app/data"]
+  networks: [back]
 
 services:
+  caddy:
+    image: caddy:2-alpine
+    environment: { PUBLIC_HOST: "${PUBLIC_HOST:?set PUBLIC_HOST in .env}" }
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data", "caddy_config:/config"]
+    networks: [front]
+    restart: unless-stopped
+    depends_on: [dashboard]
+
+  # No keys and no env_file here.
+  dashboard:
+    build: { context: ., target: dashboard }
+    environment: { LEDGER_URL: "http://lab:4000", LAB_URL: "http://lab:4200", PUBLIC_MODE: "1" }
+    init: true
+    restart: unless-stopped
+    networks: [front, back]
+    depends_on: { lab: { condition: service_healthy } }
+
+  # Payments are always SIMULATED here, whatever .env says: this service never talks to HSP.
+  lab:
+    <<: *service
+    restart: unless-stopped
+    command: ["node_modules/.bin/tsx", "scripts/lab.ts"]
+    environment:
+      HSP_MODE: mock
+      DL_DATA_DIR: data/lab
+      BIND_HOST: 0.0.0.0
+      LEDGER_URL: "http://lab:4000"
+      SELLER_URL: "http://lab:4100"
+      SLA_SECONDS: "30"
+      PAYMENT_WINDOW_SEC: "40"
+      GRACE_SEC: "10"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4200/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      retries: 6
+      start_period: 30s
+
   ledger:
     <<: *service
+    profiles: ["hsp"]
     command: ["node_modules/.bin/tsx", "scripts/serve.ts", "ledger"]
     environment: { BIND_HOST: 0.0.0.0, LEDGER_URL: "http://ledger:4000", SELLER_URL: "http://seller:4100" }
     healthcheck:
@@ -21,19 +64,11 @@ services:
 
   seller:
     <<: *service
+    profiles: ["hsp"]
     command: ["node_modules/.bin/tsx", "scripts/serve.ts", "seller"]
     environment: { BIND_HOST: 0.0.0.0, LEDGER_URL: "http://ledger:4000", SELLER_URL: "http://seller:4100" }
     depends_on: { ledger: { condition: service_healthy } }
 
-  dashboard:
-    build: { context: ., target: dashboard }
-    environment: { LEDGER_URL: "http://ledger:4000" }
-    init: true
-    restart: unless-stopped
-    ports: ["80:3000"]
-    depends_on: { ledger: { condition: service_healthy } }
-
-  # docker compose run --rm hero
   hero:
     <<: *service
     profiles: ["demo"]
@@ -42,3 +77,11 @@ services:
     environment: { LEDGER_URL: "http://ledger:4000", SELLER_URL: "http://seller:4100" }
     stdin_open: true
     tty: true
+
+networks:
+  front:
+  back:
+
+volumes:
+  caddy_data:
+  caddy_config:

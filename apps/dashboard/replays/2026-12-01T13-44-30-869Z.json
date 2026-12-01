@@ -1,0 +1,329 @@
+{
+ "run": "2026-12-01T13-44-30-869Z",
+ "recordedAt": "2026-12-01T13:44:33.918Z",
+ "board": {
+  "address": "0x8f502F99b032bd8d74b002AEE4c64FEcE307348B",
+  "chainId": 133
+ },
+ "cases": {
+  "T1": {
+   "flowId": "mock-flow-bff5d164-c85f-448e-bd17-27297960987f",
+   "sellerId": "vendor-alpha",
+   "createdAt": "2026-12-01T13:44:33.918Z",
+   "simulatedPayment": true,
+   "induced": {
+    "fault": null,
+    "reportingOff": false,
+    "falseClaim": false
+   },
+   "terms": {
+    "sku": "fx-quote:USD-KES",
+    "priceUsd": 1,
+    "slaSeconds": 60,
+    "requestHash": "0x642e2de91b840e640b330388dd34acc3dc48e0d861e45e08c601d31dd6258574",
+    "sellerId": "vendor-alpha",
+    "buyer": "0x629A1f14e4c6f3d8312167E2728B512175715Cec",
+    "buyerPubKey": "0x048128f7d986024d9161edc478cbdb1a66098802607bd4403deaa3b2b4ae76bc33647a9811763d7234189a4c5c44ca4ae52d349659f7e3f9397d464e10aa2e2b22",
+    "commitment": "0xcf1da23b5e3017bf2442912a0fdd371d2f4089386a4ed77744e36779e8211fc7",
+    "deliverBy": 1796132853
+   },
+   "termsHash": "0x05f3f5913ec9f1d595b74c06f6517012e3d83f3307da830192bb19cd75b3eca0",
+   "payment": {
+    "status": "payment-finalized",
+    "txHash": null,
+    "settledAt": "2026-12-01T13:44:41.844Z",
+    "attributionVerified": null
+   },
+   "board": {
+    "simulated": false,
+    "commit": {
+     "tx": "0x55d6959b6adbdcaac29c5295d5b6f5e26a528592b4ccf94d624733a4e1f99f02",
+     "at": "2026-12-01T13:44:38.000Z"
+    },
+    "delivery": {
+     "tx": "0x292ac6a8d37e9a963cb2ca5b903a487254592f8ae56d205f7f44ae9dfc1faba2",
+     "at": "2026-12-01T13:44:46.000Z",
+     "late": false,
+     "ciphertextHash": "0x26b9172440a375e0ef41722669c204f0d939b0e27b3318cde70fbb75943707bd"
+    },
+    "proof": null,
+    "reveal": null
+   },
+   "buyerCheck": {
+    "at": "2026-12-01T13:44:49.793Z",
+    "commitmentMatched": true,
+    "reasons": []
+   },
+   "receipt": {
+    "outcome": "DELIVERED",
+    "signedAt": "2026-12-01T13:44:49.801Z",
+    "signatureValid": true
+   },
+   "verdict": {
+    "verdict": "COMPLETED",
+    "rule": "4: posted, and the buyer signed that it matches the commitment",
+    "flags": [
+     "RAPID_OUTFLOW"
+    ],
+    "ruleVersion": 3,
+    "at": "2026-12-01T13:44:49.816Z"
+   },
+   "v1": "COMPLETED",
+   "anchors": []
+  },
+  "T2": {
+   "flowId": "mock-flow-e4478382-9d9c-4685-86e4-7e93e2c42f07",
+   "sellerId": "vendor-gamma",
+   "createdAt": "2026-12-01T13:44:50.299Z",
+   "simulatedPayment": true,
+   "induced": {
+    "fault": "fail",
+    "reportingOff": false,
+    "falseClaim": false
+   },
+   "terms": {
+    "sku": "fx-quote:USD-KES",
+    "priceUsd": 1,
+    "slaSeconds": 60,
+    "requestHash": "0x642e2de91b840e640b330388dd34acc3dc48e0d861e45e08c601d31dd6258574",
+    "sellerId": "vendor-gamma",
+    "buyer": "0x629A1f14e4c6f3d8312167E2728B512175715Cec",
+    "buyerPubKey": "0x048128f7d986024d9161edc478cbdb1a66098802607bd4403deaa3b2b4ae76bc33647a9811763d7234189a4c5c44ca4ae52d349659f7e3f9397d464e10aa2e2b22",
+    "commitment": "0x231651501ba2601ff4e11c96bc56ed734d2eedfafb320fa9a4aaa845dd8b529c",
+    "deliverBy": 1796132870
+   },
+   "termsHash": "0x4566e519f6a66051b606a87326e1bb20dd481a2307bd78056622c40b0d9f174f",
+   "payment": {
+    "status": "payment-finalized",
+    "txHash": null,
+    "settledAt": "2026-12-01T13:44:57.079Z",
+    "attributionVerified": null
+   },
+   "board": {
+    "simulated": false,
+    "commit": {
+     "tx": "0x4231a41b3d3d7f6d49776f7c921e5711eadd10e85f8a7948cbfef1926eb3d913",
+     "at": "2026-12-01T13:44:54.000Z"
+    },
+    "delivery": null,
+    "proof": null,
+    "reveal": null
+   },
+   "buyerCheck": null,
+   "receipt": {
+    "outcome": "NOT_DELIVERED",
+    "signedAt": "2026-12-01T13:48:37.336Z",
+    "signatureValid": true
+   },
+   "verdict": {
+    "verdict": "NOT_POSTED_BY_DEADLINE",
+    "rule": "1: nothing posted on the board by the deadline",
+    "flags": [
+     "RAPID_OUTFLOW"
+    ],
+    "ruleVersion": 3,
+    "at": "2026-12-01T13:48:29.800Z"
+   },
+   "v1": "NON_DELIVERY_SUSPECTED",
+   "anchors": []
+  },
+  "T3": {
+   "flowId": "mock-flow-e822ca6b-6f3e-4a2b-bfc7-a920cd9039f0",
+   "sellerId": "vendor-beta",
+   "createdAt": "2026-12-01T13:48:38.244Z",
+   "simulatedPayment": true,
+   "induced": {
+    "fault": null,
+    "reportingOff": true,
+    "falseClaim": false
+   },
+   "terms": {
+    "sku": "fx-quote:USD-KES",
+    "priceUsd": 1,
+    "slaSeconds": 60,
+    "requestHash": "0x642e2de91b840e640b330388dd34acc3dc48e0d861e45e08c601d31dd6258574",
+    "sellerId": "vendor-beta",
+    "buyer": "0x629A1f14e4c6f3d8312167E2728B512175715Cec",
+    "buyerPubKey": "0x048128f7d986024d9161edc478cbdb1a66098802607bd4403deaa3b2b4ae76bc33647a9811763d7234189a4c5c44ca4ae52d349659f7e3f9397d464e10aa2e2b22",
+    "commitment": "0xf501b946f91f3c28354b94ac6c6c4b6fe270c49301e47b79cae609d8c4626438",
+    "deliverBy": 1796133098
+   },
+   "termsHash": "0xd619401302714d094838c349f6a70be831b479c77633702234b34fa5cda719fb",
+   "payment": {
+    "status": "payment-finalized",
+    "txHash": null,
+    "settledAt": "2026-12-01T13:48:45.174Z",
+    "attributionVerified": null
+   },
+   "board": {
+    "simulated": false,
+    "commit": {
+     "tx": "0x7d5251babb0f38999bde099578d1c75c1f07f02c7151c4d5e842b04bc158f7bf",
+     "at": "2026-12-01T13:48:42.000Z"
+    },
+    "delivery": {
+     "tx": "0xcc089896e807235fe1855cf596ad577da9b479f4d1a8c8891dcd9e78c1b49458",
+     "at": "2026-12-01T13:48:48.000Z",
+     "late": false,
+     "ciphertextHash": "0xf99bf9438f2456585f55bf864fb8f9a2a911e2bd28a2a22191ba9e2dd357e753"
+    },
+    "proof": null,
+    "reveal": null
+   },
+   "buyerCheck": null,
+   "receipt": null,
+   "verdict": {
+    "verdict": "POSTED_ONCHAIN",
+    "rule": "5: posted, no receipt that confirms the commitment",
+    "flags": [
+     "RAPID_OUTFLOW"
+    ],
+    "ruleVersion": 3,
+    "at": "2026-12-01T13:48:49.628Z"
+   },
+   "v1": "INSUFFICIENT_EVIDENCE",
+   "anchors": []
+  },
+  "T4": {
+   "flowId": "mock-flow-fd402799-b0bf-4d07-aca2-05e6be6b3da4",
+   "sellerId": "vendor-alpha",
+   "createdAt": "2026-12-01T13:50:21.131Z",
+   "simulatedPayment": true,
+   "induced": {
+    "fault": null,
+    "reportingOff": false,
+    "falseClaim": true
+   },
+   "terms": {
+    "sku": "fx-quote:USD-KES",
+    "priceUsd": 1,
+    "slaSeconds": 60,
+    "requestHash": "0x642e2de91b840e640b330388dd34acc3dc48e0d861e45e08c601d31dd6258574",
+    "sellerId": "vendor-alpha",
+    "buyer": "0x629A1f14e4c6f3d8312167E2728B512175715Cec",
+    "buyerPubKey": "0x048128f7d986024d9161edc478cbdb1a66098802607bd4403deaa3b2b4ae76bc33647a9811763d7234189a4c5c44ca4ae52d349659f7e3f9397d464e10aa2e2b22",
+    "commitment": "0x7354c37844a5ce5dc815fe590f271c490b4e762547561a1fb9c045b703035fab",
+    "deliverBy": 1796133201
+   },
+   "termsHash": "0x298d296b5b2267343aa69f882bce6213151a2b196901056af42573ed08ec0cf0",
+   "payment": {
+    "status": "payment-finalized",
+    "txHash": null,
+    "settledAt": "2026-12-01T13:50:27.462Z",
+    "attributionVerified": null
+   },
+   "board": {
+    "simulated": false,
+    "commit": {
+     "tx": "0xc74e86d7b063f0f78a49c5e61b5bdd90b98a63c0bdf44dd5f414f66dc718593a",
+     "at": "2026-12-01T13:50:24.000Z"
+    },
+    "delivery": {
+     "tx": "0x50215c3e89dd27a2cd5ad010b1a0654de5a3573e38790515423b8a2ef375c5f6",
+     "at": "2026-12-01T13:50:30.000Z",
+     "late": false,
+     "ciphertextHash": "0x439801e1b009ba2f78a431ba42abf42fa1bf704b49756786ccde93396b9b8f0b"
+    },
+    "proof": null,
+    "reveal": {
+     "tx": "0x15295fd4b8937eccf596f4ebabfe94664a574f644a93501dcbdd9f17a3c7cd9a",
+     "at": "2026-12-01T13:51:16.000Z"
+    }
+   },
+   "buyerCheck": {
+    "at": "2026-12-01T13:50:32.656Z",
+    "commitmentMatched": true,
+    "reasons": []
+   },
+   "receipt": {
+    "outcome": "NOT_DELIVERED",
+    "signedAt": "2026-12-01T13:50:46.501Z",
+    "signatureValid": true
+   },
+   "verdict": {
+    "verdict": "COMMITTED_PAYLOAD_VERIFIED",
+    "rule": "2: opened by seller reveal; the payload matches the commitment and the terms",
+    "flags": [
+     "RAPID_OUTFLOW",
+     "BUYER_CLAIM_NOT_SUPPORTED_BY_PAYLOAD"
+    ],
+    "ruleVersion": 3,
+    "at": "2026-12-01T13:51:17.868Z"
+   },
+   "v1": "NON_DELIVERY_SUSPECTED",
+   "anchors": []
+  },
+  "T5": {
+   "flowId": "mock-flow-e46d578b-d3f5-47e0-8ea9-1dcedb9b51f8",
+   "sellerId": "vendor-gamma",
+   "createdAt": "2026-12-01T13:50:46.966Z",
+   "simulatedPayment": true,
+   "induced": {
+    "fault": "garbage",
+    "reportingOff": false,
+    "falseClaim": false
+   },
+   "terms": {
+    "sku": "fx-quote:USD-KES",
+    "priceUsd": 1,
+    "slaSeconds": 60,
+    "requestHash": "0x642e2de91b840e640b330388dd34acc3dc48e0d861e45e08c601d31dd6258574",
+    "sellerId": "vendor-gamma",
+    "buyer": "0x629A1f14e4c6f3d8312167E2728B512175715Cec",
+    "buyerPubKey": "0x048128f7d986024d9161edc478cbdb1a66098802607bd4403deaa3b2b4ae76bc33647a9811763d7234189a4c5c44ca4ae52d349659f7e3f9397d464e10aa2e2b22",
+    "commitment": "0xb18f8f0be8b5b13f6892bb96ff17e07ba111813e2f6cda10f1d5a3a321aa7735",
+    "deliverBy": 1796133226
+   },
+   "termsHash": "0xad7223fb9fc3696ad46d2d3bfa6a2ca956b46a9e0a9d004537c3f6a2e789d914",
+   "payment": {
+    "status": "payment-finalized",
+    "txHash": null,
+    "settledAt": "2026-12-01T13:50:53.147Z",
+    "attributionVerified": null
+   },
+   "board": {
+    "simulated": false,
+    "commit": {
+     "tx": "0xffdb1ccb5f6de00046c52ae94682bbb2e5076ecf88face064d725afd48c07c10",
+     "at": "2026-12-01T13:50:50.000Z"
+    },
+    "delivery": {
+     "tx": "0x857833f8793dbedb378c42337313d9989bc619e53a9756b8ea87ad2ca6b287e2",
+     "at": "2026-12-01T13:50:56.000Z",
+     "late": false,
+     "ciphertextHash": "0x50b2614589496c6b284c244ab6b80d92dac941054bf7cea2981dac68bff6792f"
+    },
+    "proof": {
+     "tx": "0x7cbd7ceb4c44bc24a6613539b59819b47bb45f452ac84555ebc41daa76a6307e",
+     "at": "2026-12-01T13:51:00.000Z",
+     "valid": true
+    },
+    "reveal": null
+   },
+   "buyerCheck": {
+    "at": "2026-12-01T13:50:58.119Z",
+    "commitmentMatched": false,
+    "reasons": [
+     "payload hash is not the committed one",
+     "malformed: from, to, amount, sku, sellerId, requestHash, rate, recipientGets, quotedAt, validUntil, source"
+    ]
+   },
+   "receipt": {
+    "outcome": "INVALID_DELIVERY",
+    "signedAt": "2026-12-01T13:51:12.502Z",
+    "signatureValid": true
+   },
+   "verdict": {
+    "verdict": "COMMITTED_PAYLOAD_MISMATCH",
+    "rule": "2: opened by buyer proof; the payload does not match the commitment or the terms",
+    "flags": [
+     "RAPID_OUTFLOW"
+    ],
+    "ruleVersion": 3,
+    "at": "2026-12-01T13:51:01.860Z"
+   },
+   "v1": "NON_DELIVERY_SUSPECTED",
+   "anchors": []
+  }
+ }
+}

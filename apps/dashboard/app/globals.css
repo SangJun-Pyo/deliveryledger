@@ -31,6 +31,11 @@ table.grid-table { width: 100%; border-collapse: collapse; }
 .btn { border: 1px solid var(--line); border-radius: 6px; padding: 6px 14px; background: var(--surface); font-weight: 600; cursor: pointer; }
 .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .btn:disabled { opacity: 0.55; cursor: default; }
+.btn-strong { background: var(--accent); border-color: var(--accent); color: var(--page); }
+.btn-strong:hover:not(:disabled) { color: var(--page); filter: brightness(1.1); }
+@keyframes step-in { from { opacity: 0; transform: translateY(8px); } }
+.step-in { animation: step-in 0.35s ease-out; }
+@media (prefers-reduced-motion: reduce) { .step-in { animation: none; } html { scroll-behavior: auto; } }
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; }
 dl.facts dt { color: var(--muted); }
 dl.facts dd { min-width: 0; overflow-wrap: anywhere; }

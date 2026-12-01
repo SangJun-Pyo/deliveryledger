@@ -17,6 +17,8 @@
     "buy": "tsx scripts/buy.ts",
     "dashboard:dev": "corepack pnpm --filter @dl/dashboard dev",
     "dashboard:build": "corepack pnpm --filter @dl/dashboard build",
+    "lab": "tsx scripts/lab.ts",
+    "lab:export": "tsx scripts/lab-export.ts",
     "measure": "tsx scripts/measure.ts",
     "report": "tsx scripts/report.ts",
     "deploy:registry": "tsx scripts/deploy-registry.ts",

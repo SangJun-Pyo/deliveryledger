@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Explain, VerifyPublicly } from '@/components/client';
+import { VerifyOnchain } from '@/components/verify-onchain';
+import { HSK_RPC, PUBLIC_MODE } from '@/lib/public';
 import { Hash, OrderTags, SimulatedTag, VerdictBadge, flagsOf } from '@/components/ui';
 import { getInfo, getOrder, type Row } from '@/lib/api';
 import { GLOSSARY, NA, VERDICTS, amount, sharePct, time, txUrl } from '@/lib/format';
@@ -114,7 +116,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 <div><dt className="font-semibold">Seller key reveal</dt><dd>{board.reveal ? boardTx(board.reveal.reveal_tx, board.reveal.simulated) : 'none'}</dd></div>
                 {d.v1 && <div><dt className="font-semibold">Without the chain witness (rule version 1)</dt><dd>{VERDICTS[d.v1.verdict]?.label ?? d.v1.verdict}</dd></div>}
               </dl>
-              {board.delivery && <VerifyPublicly id={id} revealed={!!board.reveal || !!board.proof || v?.verdict === 'COMMITTED_PAYLOAD_MISMATCH'} />}
+              {board.delivery && !board.delivery.simulated && board.commitment?.commit_tx && terms.buyerPubKey ? (
+                <VerifyOnchain input={{ rpcUrl: HSK_RPC, chainId: info.board.chainId, board: info.board.address, flowId: o.flow_id, terms: { sku: terms.sku, sellerId: terms.sellerId, requestHash: terms.requestHash, buyerPubKey: terms.buyerPubKey }, txs: { commit: board.commitment.commit_tx, delivery: board.delivery.deliver_tx, proof: board.proof?.proof_tx, reveal: board.reveal?.reveal_tx } }} />
+              ) : board.delivery && <VerifyPublicly id={id} revealed={!!board.reveal || !!board.proof || v?.verdict === 'COMMITTED_PAYLOAD_MISMATCH'} />}
             </div>
           )}
           <div className="card space-y-3 p-5">
@@ -125,9 +129,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             </dl>
             <p className="text-sm text-muted">Settlement: <Hash value={p.tx_hash} href={payTx} /></p>
             <p className="text-sm text-muted">Anchor: {d.anchors.length ? <Hash value={d.anchors[0]!.tx_hash} href={txUrl(info.explorers, d.anchors[0]!.chain_id, d.anchors[0]!.tx_hash)} /> : o.simulated ? 'simulated cases are not anchored' : 'not anchored yet'}</p>
-            <Link className="link" href={`/evidence/${encodeURIComponent(id)}`}>Open the evidence bundle</Link>
+            {PUBLIC_MODE ? <a className="link" href={`/cases/${encodeURIComponent(id)}/evidence`}>Open the evidence bundle (JSON)</a> : <Link className="link" href={`/evidence/${encodeURIComponent(id)}`}>Open the evidence bundle</Link>}
           </div>
-          <div className="card p-5"><Explain id={id} available={info.explain} /></div>
+          {!PUBLIC_MODE && <div className="card p-5"><Explain id={id} available={info.explain} /></div>}
         </aside>
       </div>
     </div>

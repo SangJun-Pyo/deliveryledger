@@ -292,7 +292,7 @@ corepack pnpm measure              # writes cost and latency from chain receipts
 
 **Simulated payments, real DeliveryBoard.** With `HSP_MODE=mock` and `DELIVERY_BOARD_ADDRESS` set, `corepack pnpm demo:hero` runs T1 to T5 on HSK testnet without contacting HSP (the operator needs a little HSK).
 
-**Server:** `corepack pnpm env:push` lists which settings would be copied and sends them only with `-- --go`. The server `.env` has mode 600 and is injected by Compose at run time; it is not part of any image. Then `docker compose up -d --build` and `docker compose run --rm hero`. Only the dashboard is published.
+**Server:** `corepack pnpm env:push` lists which settings would be copied and sends them only with `-- --go`. The server `.env` has mode 600 and is injected by Compose at run time; it is not part of any image. Then `docker compose up -d --build` starts the public site: Caddy (HTTPS, an allowlist of paths, no access log), the dashboard (no keys) and the lab. Ledger ingest, relay and seller are on an internal network that Caddy cannot reach. Real HSP services: `docker compose --profile hsp up -d ledger seller`, then `docker compose run --rm hero`.
 
 ## AI in this project
 

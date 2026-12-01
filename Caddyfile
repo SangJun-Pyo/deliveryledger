@@ -1,0 +1,52 @@
+# The only public entry. Everything that is not listed here answers 404; there is no access log.
+{
+	admin off
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 10s
+			idle 2m
+		}
+	}
+}
+
+{$PUBLIC_HOST} {
+	encode gzip
+	request_body {
+		max_size 4KB
+	}
+	header {
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://testnet.hsk.xyz; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
+	@pages {
+		method GET HEAD
+		path / /lab /proof /compare /sellers /orders/* /cases/*/evidence /_next/static/*
+	}
+	@run {
+		method POST
+		path /api/lab/run
+	}
+	@status {
+		method GET
+		path /api/lab/run/*
+	}
+	handle @pages {
+		reverse_proxy dashboard:3000
+	}
+	handle @run {
+		reverse_proxy dashboard:3000
+	}
+	handle @status {
+		reverse_proxy dashboard:3000
+	}
+	handle {
+		respond "Not found" 404
+	}
+}

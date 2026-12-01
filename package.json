@@ -9,6 +9,8 @@
   "scripts": {
     "keys:init": "tsx scripts/keys-init.ts",
     "fund:sellers": "tsx scripts/fund-sellers.ts",
+    "env:push": "tsx scripts/env-push.ts",
+    "e2e": "tsx scripts/e2e-dashboard.ts",
     "hsp:check": "tsx scripts/hsp-check.ts",
     "pay:once": "tsx scripts/pay-once.ts",
     "serve": "tsx scripts/serve.ts",
@@ -48,6 +50,7 @@
     "@foundry-rs/forge": "1.7.1",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.20.7",
+    "playwright-core": "^1.65.1",
     "tsx": "^4.23.15",
     "typescript": "5.9.3",
     "vite": "^8.4.0",

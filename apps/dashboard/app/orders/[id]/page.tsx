@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Explain, VerifyPublicly } from '@/components/client';
 import { Hash, OrderTags, SimulatedTag, VerdictBadge, flagsOf } from '@/components/ui';
 import { getInfo, getOrder, type Row } from '@/lib/api';
-import { NA, VERDICTS, amount, sharePct, time, txUrl } from '@/lib/format';
+import { GLOSSARY, NA, VERDICTS, amount, sharePct, time, txUrl } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,6 +83,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <p className="text-muted"><Link className="link" href="/">Orders</Link> / {o.seller_id}</p>
         <h1><VerdictBadge verdict={v?.verdict} large /></h1>
         <p>{VERDICTS[v?.verdict]?.hint} {v && <span className="text-muted">Rule {v.rule_fired}.</span>}</p>
+        {GLOSSARY[v?.verdict] && (
+          <dl className="facts max-w-3xl text-sm">
+            <dt>Proven</dt><dd>{GLOSSARY[v?.verdict]!.proven}</dd>
+            <dt>Not proven</dt><dd>{GLOSSARY[v?.verdict]!.notProven}</dd>
+          </dl>
+        )}
         <OrderTags order={o} flags={flagsOf(v?.flags_json)} />
       </div>
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
@@ -102,7 +108,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               <dl className="space-y-2 text-sm">
                 <div><dt className="font-semibold">Commitment</dt><dd>{board.commitment ? <>{boardTx(board.commitment.commit_tx, board.commitment.simulated)}<div className="text-muted">{time(board.commitment.committed_at)}{before !== null && (before >= 0 ? `, ${before} s before the payment settled` : `, ${-before} s after the payment settled`)}</div></> : 'none'}</dd></div>
                 <div><dt className="font-semibold">Deliver by</dt><dd>{time(board.commitment?.deliver_by)}</dd></div>
-                <div><dt className="font-semibold">Delivery</dt><dd>{board.delivery ? <>{boardTx(board.delivery.deliver_tx, board.delivery.simulated)}<div className="text-muted">{time(board.delivery.delivered_at)}, {board.delivery.late ? 'late' : 'on time'}</div></> : v?.verdict === 'NON_DELIVERY_PROVEN' ? 'none by the deadline' : 'none yet'}</dd></div>
+                <div><dt className="font-semibold">Delivery</dt><dd>{board.delivery ? <>{boardTx(board.delivery.deliver_tx, board.delivery.simulated)}<div className="text-muted">{time(board.delivery.delivered_at)}, {board.delivery.late ? 'late' : 'on time'}</div></> : ['NON_DELIVERY_PROVEN', 'NOT_POSTED_BY_DEADLINE'].includes(v?.verdict) ? 'none by the deadline' : 'none yet'}</dd></div>
                 <div><dt className="font-semibold">Key reveal</dt><dd>{board.reveal ? boardTx(board.reveal.reveal_tx, board.reveal.simulated) : 'none'}</dd></div>
                 {d.v1 && <div><dt className="font-semibold">Without the chain witness (rule version 1)</dt><dd>{VERDICTS[d.v1.verdict]?.label ?? d.v1.verdict}</dd></div>}
               </dl>
@@ -111,6 +117,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           )}
           <div className="card space-y-3 p-5">
             <h2 className="font-bold">Evidence</h2>
+            <dl className="space-y-2 text-sm">
+              <div><dt className="font-semibold">Live verdict (rule v{v?.rule_version ?? info.ruleVersion})</dt><dd>{VERDICTS[v?.verdict]?.label ?? NA}</dd></div>
+              <div><dt className="font-semibold">Frozen bundle{d.frozen && ` (rule v${d.frozen.ruleVersion}, ${time(d.frozen.at)})`}</dt><dd>{d.frozen ? <>{VERDICTS[d.frozen.verdict]?.label ?? d.frozen.verdict}{d.frozen.verdict !== v?.verdict && <div className="text-muted">The live verdict changed after freezing.</div>}</> : 'not frozen yet'}</dd></div>
+            </dl>
             <p className="text-sm text-muted">Settlement: <Hash value={p.tx_hash} href={payTx} /></p>
             <p className="text-sm text-muted">Anchor: {d.anchors.length ? <Hash value={d.anchors[0]!.tx_hash} href={txUrl(info.explorers, d.anchors[0]!.chain_id, d.anchors[0]!.tx_hash)} /> : o.simulated ? 'simulated cases are not anchored' : 'not anchored yet'}</p>
             <Link className="link" href={`/evidence/${encodeURIComponent(id)}`}>Open the evidence bundle</Link>

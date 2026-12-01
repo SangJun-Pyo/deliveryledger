@@ -292,13 +292,13 @@ export function buildSeller(o: SellerOptions): SellerApp {
     return { ...quote, sellerSig };
   });
 
-  // Only answers an open dispute: a reveal makes the payload public, so nobody can trigger one at will.
+  // Voluntary, and only while the ledger records a dispute: a reveal makes the payload public, so nobody can trigger one at will.
   app.post<{ Params: { flowId: string } }>('/disputes/:flowId/reveal', async (req, reply) => {
     const order = orders.get(req.params.flowId);
     if (!order?.board?.delivered || !order.board.ephemeralPrivKey) return reply.code(404).send({ error: 'no board delivery for this order' });
     try {
       const { verdict } = await o.ledger.get<{ verdict: { verdict: string } | null }>(`/orders/${encodeURIComponent(order.flowId)}`);
-      if (verdict?.verdict !== 'DISPUTE_AWAITING_REVEAL') return reply.code(409).send({ error: 'no open dispute' });
+      if (!['DISPUTE_AWAITING_REVEAL', 'POSTED_ONCHAIN_DISPUTED'].includes(verdict?.verdict ?? '')) return reply.code(409).send({ error: 'no open dispute' });
       const ephemeralPrivKey = order.board.ephemeralPrivKey;
       const sellerSig = await signReveal(sellers.get(order.terms.sellerId)!.account, o.board!, { orderId: orderIdOf(order.flowId), ephemeralPrivKey });
       const sent = await o.ledger.request<{ txHash: Hex | null }>('/relay/reveal', { flowId: order.flowId, ephemeralPrivKey, sellerSig });

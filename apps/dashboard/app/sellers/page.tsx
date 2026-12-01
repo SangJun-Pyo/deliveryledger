@@ -12,12 +12,12 @@ export default async function Sellers() {
     <div className="space-y-5">
       <div className="max-w-3xl">
         <h1 className="text-2xl font-bold tracking-tight">Sellers</h1>
-        <p className="text-muted">One exception is not an accusation. A seller is referred to review at 3 or more {info.ruleVersion >= 2 ? 'proven or presumed' : 'suspected'} non-deliveries and a rate of 30% or more of decided orders.</p>
+        <p className="text-muted">One exception is not an accusation. A seller is referred to review at 3 or more {info.ruleVersion >= 3 ? 'orders that were not posted by the deadline or do not match the commitment' : info.ruleVersion === 2 ? 'proven or presumed non-deliveries' : 'suspected non-deliveries'} and a rate of 30% or more of decided orders.</p>
       </div>
       {sellers.length === 0 ? <Empty>No sellers are configured.</Empty> : (
         <div className="card overflow-x-auto">
           <table className="grid-table">
-            <thead><tr><th>Seller</th><th className="num">Orders</th><th className="num">{info.ruleVersion >= 2 ? 'Delivered' : 'Completed'}</th><th className="num">Non-delivery</th><th className="num">Insufficient</th><th>Non-delivery rate</th><th className="num">With rapid outflow</th><th>Status</th></tr></thead>
+            <thead><tr><th>Seller</th><th className="num">Orders</th><th className="num">{info.ruleVersion >= 2 ? 'Posted or completed' : 'Completed'}</th><th className="num">{info.ruleVersion >= 3 ? 'Not posted or mismatch' : 'Non-delivery'}</th><th className="num">Undecided</th><th>Rate</th><th className="num">With rapid outflow</th><th>Status</th></tr></thead>
             <tbody>
               {sellers.map((s) => (
                 <tr key={s.sellerId}>
@@ -58,8 +58,8 @@ export default async function Sellers() {
           <h2 className="text-xl font-bold tracking-tight">Buyers</h2>
           <div className="card overflow-x-auto">
             <table className="grid-table">
-              <thead><tr><th>Buyer</th><th className="num">Orders</th><th className="num">Claims contradicted by the chain</th><th>Status</th></tr></thead>
-              <tbody>{buyers.map((b) => <tr key={b.address}><td><Hash value={b.address} /></td><td className="num">{b.orders}</td><td className="num">{b.claimsContradicted}</td><td>{b.escalation ? 'Refer to review' : <span className="text-muted">No flag</span>}</td></tr>)}</tbody>
+              <thead><tr><th>Buyer</th><th className="num">Orders</th><th className="num">Claims not supported by the payload</th><th>Status</th></tr></thead>
+              <tbody>{buyers.map((b) => <tr key={b.address}><td><Hash value={b.address} /></td><td className="num">{b.orders}</td><td className="num">{b.claimsNotSupported}</td><td>{b.escalation ? 'Refer to review' : <span className="text-muted">No flag</span>}</td></tr>)}</tbody>
             </table>
           </div>
         </section>

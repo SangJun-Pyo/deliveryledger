@@ -17,14 +17,14 @@ const V1_HEROES: Hero[] = [
   { name: 'T2', sellerId: 'vendor-gamma', demoFault: 'fail', reporting: true },
   { name: 'T3', sellerId: 'vendor-beta', demoFault: 'none', reporting: false },
 ];
-const V2_HEROES: Hero[] = [
+const BOARD_HEROES: Hero[] = [
   ...V1_HEROES,
-  { name: 'T4', sellerId: 'vendor-alpha', demoFault: 'none', reporting: true, falseClaim: true },
+  { name: 'T4', sellerId: 'vendor-alpha', demoFault: 'none', reporting: true, falseClaim: true, reveal: true },
   { name: 'T5', sellerId: 'vendor-gamma', demoFault: 'garbage', reporting: true, reveal: true },
 ];
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const EXPECTED_V1: Record<string, string> = { T1: 'COMPLETED', T2: 'NON_DELIVERY_SUSPECTED', T3: 'INSUFFICIENT_EVIDENCE' };
-const EXPECTED_V2: Record<string, string> = { T1: 'COMPLETED', T2: 'NON_DELIVERY_PROVEN', T3: 'DELIVERED_ONCHAIN', T4: 'BUYER_CLAIM_CONTRADICTED', T5: 'INVALID_DELIVERY_PROVEN' };
+const EXPECTED_V3: Record<string, string> = { T1: 'COMPLETED', T2: 'NOT_POSTED_BY_DEADLINE', T3: 'POSTED_ONCHAIN', T4: 'COMMITTED_PAYLOAD_VERIFIED', T5: 'COMMITTED_PAYLOAD_MISMATCH' };
 type Row = Record<string, string | number | null>;
 
 async function main() {
@@ -33,9 +33,10 @@ async function main() {
   if (values.extra !== '0' && !values.mock) throw new Error('--extra is for --mock; use demo:batch on real HSP');
   if (values.mock && values.external) throw new Error('--external needs real HSP');
   const c = await createContext({ mock: values.mock });
-  const EXPECTED = c.board ? EXPECTED_V2 : EXPECTED_V1;
+  if (c.board && c.env.RULE_VERSION === 2) throw new Error('the hero scenarios use rule version 3; version 2 is kept for comparison');
+  const EXPECTED = c.board ? EXPECTED_V3 : EXPECTED_V1;
   const only = values.only?.split(',');
-  const HEROES = (c.board ? V2_HEROES : V1_HEROES).filter((h) => !only || only.includes(h.name));
+  const HEROES = (c.board ? BOARD_HEROES : V1_HEROES).filter((h) => !only || only.includes(h.name));
   if (!HEROES.length) throw new Error('--only names no scenario');
   const boardReal = c.board && !c.board.simulated;
   const portOf = (u: string) => Number(new URL(u).port || 80);
@@ -136,7 +137,8 @@ async function main() {
         if (h.name === 'T1') need(r?.outcome === 'DELIVERED' && r.sig_valid === 1, 'no valid DELIVERED receipt');
         if (h.name === 'T3') need(r === null && (d.order as Row).induced_reporting_off === 1, 'expected a demo-induced missing receipt');
         if (h.name === 'T4') need(r?.outcome === 'NOT_DELIVERED' && (d.order as Row).induced_false_claim === 1, 'expected a demo-induced false claim');
-        if (h.name === 'T5') need(!!b.reveal, 'no reveal');
+        if (h.name === 'T4') need(String(v?.flags_json).includes('BUYER_CLAIM_NOT_SUPPORTED_BY_PAYLOAD'), 'no claim flag');
+        if (h.reveal) need(!!b.reveal, 'no reveal');
         continue;
       }
       if (h.name === 'T1') need(r?.outcome === 'DELIVERED' && r.sig_valid === 1 && r.terms_match === 1, 'no valid DELIVERED receipt');

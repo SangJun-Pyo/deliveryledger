@@ -82,9 +82,11 @@ async function main() {
     await seller.idle();
     await buyer.ledger.flush();
     await ledger.tick();
-    const revealed = await fetch(`${seller.url}/disputes/${t5}/reveal`, { method: 'POST' });
-    assert(revealed.ok, `setup: reveal answered HTTP ${revealed.status}`);
-    const want = { [t1]: 'COMPLETED', [t2]: 'NON_DELIVERY_PROVEN', [t4]: 'BUYER_CLAIM_CONTRADICTED', [t5]: 'INVALID_DELIVERY_PROVEN' };
+    for (const id of [t5]) {
+      const revealed = await fetch(`${seller.url}/disputes/${id}/reveal`, { method: 'POST' });
+      assert(revealed.ok, `setup: reveal answered HTTP ${revealed.status}`);
+    }
+    const want = { [t1]: 'COMPLETED', [t2]: 'NOT_POSTED_BY_DEADLINE', [t4]: 'POSTED_ONCHAIN_DISPUTED', [t5]: 'COMMITTED_PAYLOAD_MISMATCH' };
     for (const until = Date.now() + 20_000; Date.now() < until; await sleep(300)) {
       await ledger.tick();
       const frozen = await Promise.all(Object.keys(want).map(async (id) => ((await (await fetch(`${ledger.url}/cases/${id}/evidence`)).json()) as { frozen: boolean }).frozen));
@@ -115,17 +117,17 @@ async function main() {
       await see('The money moved the same way. The verdicts differ, and the delivery record is why.');
       const row = async (label: string) => (await page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: label, exact: true }) }).getByRole('cell').allInnerTexts()).map((s) => s.replace(/\s+/g, ' '));
       const verdicts = await row('Decided by rules');
-      assert(verdicts[0]?.includes('Completed') && verdicts[1]?.includes('Non-delivery proven'), `verdict cells: ${verdicts.join(' | ')}`);
+      assert(verdicts[0]?.includes('Completed') && verdicts[1]?.includes('Not posted by deadline'), `verdict cells: ${verdicts.join(' | ')}`);
       const receipts = await row('Signed receipt');
       assert(receipts[0]?.startsWith('DELIVERED') && receipts[1]?.startsWith('NOT_DELIVERED'), `receipt cells: ${receipts.join(' | ')}`);
       await page.getByText('Money movement (SIMULATED): the same', { exact: true }).waitFor();
       const board = await row('Delivery on chain');
       assert(board[0] === 'SIMULATED' && board[1] === 'none by the deadline', `board cells: ${board.join(' | ')}`);
-      const changed = (await page.getByRole('row').filter({ hasText: 'the buyer signed NOT_DELIVERED' }).innerText()).replace(/\s+/g, ' ');
-      assert(changed.includes('Non-delivery suspected') && changed.includes('Buyer claim contradicted'), `v1/v2 row: ${changed}`);
+      const changed = (await page.getByRole('row').filter({ hasText: 'the buyer disputes it' }).innerText()).replace(/\s+/g, ' ');
+      assert(changed.includes('Non-delivery suspected') && changed.includes('Posted, disputed'), `v1/v3 row: ${changed}`);
     });
     await check('compare: clicking a seller opens that order', async () => {
-      await click('link', 'vendor-gamma');
+      await page.getByRole('link', { name: 'vendor-gamma', exact: true }).first().click();
       await page.waitForURL(`**/orders/${t2}`);
       await see('none by the deadline');
       assert(await page.getByRole('button', { name: 'Verify publicly' }).count() === 0, 'verify offered without a delivery');
@@ -134,6 +136,9 @@ async function main() {
       await open(`/orders/${t4}`);
       assert(await page.getByRole('button', { name: 'Verify publicly' }).isDisabled(), 'button is enabled');
       await see('demo-induced false claim');
+      await see('Who is right. Nothing follows automatically.');
+      await see('Live verdict (rule v3)');
+      await see(/^Frozen bundle \(rule v3, /);
     });
     await check('chain witness: verify publicly opens the revealed delivery and shows the mismatch', async () => {
       await open(`/orders/${t5}`);

@@ -20,6 +20,7 @@ export const getInfo = () => ledger<Info>('/info') as Promise<Info>;
 
 export interface OrderDetail {
   order: Row; payment: Row; transfers: Row[]; attempts: Row[]; receipt: Row | null; verdict: Row | null; anchors: Row[]; events: Row[];
+  frozen: { verdict: string; ruleVersion: number; at: string } | null;
   v1: { verdict: string; rule: string } | null;
   board: { commitment: Row | null; delivery: Row | null; reveal: Row | null };
 }

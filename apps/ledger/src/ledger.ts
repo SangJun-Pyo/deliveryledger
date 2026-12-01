@@ -8,7 +8,10 @@ import {
 import { HspBlockedError, SETTLED, TERMINAL, findAll, type HspClient, type PaymentStatus } from '@dl/hsp';
 import type { Db } from './db.ts';
 import { HEARTBEAT_GAP_SEC, OUTFLOW_EARLY_MS, RULE_VERSION, deadlineOf, decide, sellerStats, type Decision, type RuleInput, type SellerStats, type Verdict } from './rules.ts';
-import { RULE_VERSION_2, decideV2, dueOf } from './rules-v2.ts';
+import { decideV2, dueOf } from './rules-v2.ts';
+import { decideV3, type Opening } from './rules-v3.ts';
+
+export type RuleVersion = 1 | 2 | 3;
 
 export interface LedgerConfig {
   db: Db;
@@ -17,8 +20,8 @@ export interface LedgerConfig {
   sellers: Record<string, Address>;
   outflowWindowSec: number;
   graceSec: number;
-  /** 1 = receipts only (default), 2 = chain witness. */
-  ruleVersion?: 1 | 2;
+  /** 1 = receipts only (default), 2 and 3 = chain witness. */
+  ruleVersion?: RuleVersion;
   revealWindowSec?: number;
   clockSkewMs?: number;
   /** Answers for SIMULATED orders living next to real ones; without it they are never polled. */
@@ -266,27 +269,34 @@ export class Ledger {
     for (const id of ids) this.db.transaction(() => this.reconcileOne(id))();
   }
 
-  private get version(): 1 | 2 {
+  private get version(): RuleVersion {
     return this.c.ruleVersion ?? RULE_VERSION;
   }
 
   /** What a rule version says about the recorded facts right now. Pure rules, no side effects. */
-  decideAs(version: 1 | 2, id: string): (Decision & { simulated: number }) | null {
+  decideAs(version: RuleVersion, id: string): (Decision & { simulated: number }) | null {
     const x = this.ruleInput(id);
     if (!x) return null;
     if (version === 1) return { ...decide(x.input), simulated: x.simulated };
     const b = this.boardRows(id);
     const at = this.db.prepare("SELECT max(at) AS at FROM events WHERE order_id = ? AND source = 'ledger' AND type = 'RECEIPT_RECEIVED'").get(id) as { at: string | null };
     const r = x.input.receipt;
-    const d = decideV2({
+    const input = {
       ...x.input,
       commitment: b.commitment && { committedAt: Date.parse(b.commitment.committed_at), deliverBy: Date.parse(b.commitment.deliver_by) },
       delivery: b.delivery && { at: Date.parse(b.delivery.delivered_at) },
-      reveal: b.reveal && { keyMatches: b.reveal.key_matches === 1, commitmentMatch: b.reveal.commitment_match === 1, schemaValid: b.reveal.schema_valid === 1 },
       receipt: r && { ...r, receivedAt: at.at ? Date.parse(at.at) : r.signedAt, commitmentMatched: (x.body as Partial<ReceiptBody>).commitmentMatched === true && (x.body as Partial<ReceiptBody>).ciphertextHash === b.delivery?.ciphertext_hash },
-      chainSeenUntil: Number(this.getMeta('board:seen') ?? 0), revealWindowSec: this.c.revealWindowSec ?? 300, clockSkewMs: this.c.clockSkewMs ?? 15_000,
-    });
+      chainSeenUntil: Number(this.getMeta('board:seen') ?? 0), clockSkewMs: this.c.clockSkewMs ?? 15_000,
+    };
+    const reveal = b.reveal && { keyMatches: b.reveal.key_matches === 1, commitmentMatch: b.reveal.commitment_match === 1, schemaValid: b.reveal.schema_valid === 1 };
+    const d = version === 3 ? decideV3({ ...input, opening: this.opening(id) }) : decideV2({ ...input, reveal, revealWindowSec: this.c.revealWindowSec ?? 300 });
     return { ...d, simulated: x.simulated };
+  }
+
+  /** What anyone can establish about the posted content from public data. A reveal that does not fit the ciphertext opens nothing. */
+  private opening(id: string): Opening | null {
+    const { reveal } = this.boardRows(id);
+    return reveal?.key_matches === 1 ? { by: 'seller reveal', commitmentMatch: reveal.commitment_match === 1, schemaValid: reveal.schema_valid === 1 } : null;
   }
 
   private ruleInput(id: string): { input: RuleInput; simulated: number; body: unknown } | null {
@@ -397,11 +407,11 @@ export class Ledger {
     if (!b.reveal || !b.delivery || !b.commitment) return null;
     return { ...this.openDelivery(id, b.reveal.ephemeral_priv), commitment: b.commitment.commitment, ciphertextHash: b.delivery.ciphertext_hash };
   }
-  /** Buyers whose NOT_DELIVERED receipt is contradicted by the chain. A pattern is a reason to look. */
-  buyers(): { address: string; orders: number; claimsContradicted: number; escalation: 'REFER_TO_REVIEW' | null }[] {
+  /** Buyers whose complaint is not supported by what was posted. A pattern is a reason to look. */
+  buyers(): { address: string; orders: number; claimsNotSupported: number; escalation: 'REFER_TO_REVIEW' | null }[] {
     const rows = this.verdictRows();
-    const n = rows.filter((r) => r.verdict === 'BUYER_CLAIM_CONTRADICTED').length;
-    return [{ address: this.c.buyer, orders: rows.length, claimsContradicted: n, escalation: n >= 3 ? 'REFER_TO_REVIEW' : null }];
+    const n = rows.filter((r) => r.verdict === 'BUYER_CLAIM_CONTRADICTED' || r.flags.includes('BUYER_CLAIM_NOT_SUPPORTED_BY_PAYLOAD')).length;
+    return [{ address: this.c.buyer, orders: rows.length, claimsNotSupported: n, escalation: n >= 3 ? 'REFER_TO_REVIEW' : null }];
   }
 
   verdictRows(): { id: string; sellerId: string; verdict: Verdict; flags: string[]; simulated: boolean; anchoredOn: number[]; deadline: number | null }[] {
@@ -412,7 +422,7 @@ export class Ledger {
     ).all() as { deliver_by: string | null; id: string; seller_id: string; simulated: number; sla_seconds: number; settled_at: string | null; verdict: Verdict; flags_json: string; chains: string | null }[];
     return rows.map((r) => ({
       id: r.id, sellerId: r.seller_id, verdict: r.verdict, flags: JSON.parse(r.flags_json), simulated: r.simulated === 1, anchoredOn: r.chains?.split(',').map(Number) ?? [],
-      deadline: this.version === 2 && r.settled_at && r.deliver_by
+      deadline: this.version >= 2 && r.settled_at && r.deliver_by
         ? dueOf({ settledAt: Date.parse(r.settled_at), slaSeconds: r.sla_seconds, deliverBy: Date.parse(r.deliver_by) }) + this.c.graceSec * 1000
         : deadlineOf({ settledAt: r.settled_at ? Date.parse(r.settled_at) : null, slaSeconds: r.sla_seconds, graceSec: this.c.graceSec }),
     }));
@@ -474,7 +484,7 @@ export class Ledger {
       receipt: this.db.prepare('SELECT * FROM receipts WHERE order_id = ?').get(id) ?? null,
       verdict: this.db.prepare('SELECT * FROM verdicts WHERE order_id = ?').get(id) ?? null,
       /** What rule version 1 would say about the same records; shown for comparison only. */
-      v1: this.version === 2 ? (({ verdict, rule }) => ({ verdict, rule }))(this.decideAs(1, id)!) : null,
+      v1: this.version >= 2 ? (({ verdict, rule }) => ({ verdict, rule }))(this.decideAs(1, id)!) : null,
       board: this.boardRows(id),
       anchors: all('SELECT * FROM anchors WHERE order_id = ?'),
       events: all('SELECT * FROM events WHERE order_id = ? ORDER BY at, rowid'),

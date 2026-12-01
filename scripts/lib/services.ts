@@ -42,7 +42,7 @@ export async function createContext(opts: { mock: boolean; dataDir?: string }): 
     if (opts.mock) Object.assign(env, { SLA_SECONDS: 2, GRACE_SEC: 1 }); // quick offline run
   }
   const offline = opts.mock;
-  const v2 = env.RULE_VERSION === 2 && (offline || !!env.DELIVERY_BOARD_ADDRESS);
+  const v2 = env.RULE_VERSION >= 2 && (offline || !!env.DELIVERY_BOARD_ADDRESS);
   // Simulated payments with real board transactions: the payment stays SIMULATED, the identities are the real ones.
   const realBoard = v2 && !offline;
   if (mock && realBoard) console.log('*** Payments are SIMULATED. DeliveryBoard transactions are REAL (HSK testnet). ***');
@@ -116,7 +116,7 @@ export async function startLedger(c: Context, o: { port: number; host?: string; 
   const ledger = new Ledger({
     db: openDb(join(c.dataDir, 'ledger.db')), client: c.client, buyer: c.buyer.address, onError, simClient: o.simClient, graceSec: c.env.GRACE_SEC,
     sellers: Object.fromEntries(c.sellers.map((s) => [s.id, s.account.address])), outflowWindowSec: c.env.OUTFLOW_WINDOW_SEC,
-    ruleVersion: c.board ? 2 : 1, revealWindowSec: c.env.REVEAL_WINDOW_SEC, ...(c.board?.simulated ? { clockSkewMs: 1000 } : {}),
+    ruleVersion: c.board ? (c.env.RULE_VERSION as 2 | 3) : 1, revealWindowSec: c.env.REVEAL_WINDOW_SEC, ...(c.board?.simulated ? { clockSkewMs: 1000 } : {}),
   });
   const boardWatcher = c.board ? new BoardWatcher(ledger, c.board) : null;
   const watcher = c.mock ? null : new ChainWatcher({

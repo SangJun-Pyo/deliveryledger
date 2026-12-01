@@ -27,13 +27,21 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
     const of = (orders ?? []).filter((o) => verdicts.includes(o.verdict));
     return (of.find((o) => !o.simulated) ?? of[0])?.id as string | undefined;
   };
-  const ids = [q.a ?? pick('COMPLETED'), q.b ?? pick('NON_DELIVERY_PROVEN', 'NON_DELIVERY_SUSPECTED')];
+  const ids = [q.a ?? pick('COMPLETED'), q.b ?? pick('NOT_POSTED_BY_DEADLINE', 'NON_DELIVERY_PROVEN', 'NON_DELIVERY_SUSPECTED')];
   const [a, b] = await Promise.all(ids.map((id) => (id ? getOrder(id) : null)));
   if (!a || !b) return <Empty>The comparison needs one completed and one non-delivery order.</Empty>;
   const pair = [a, b];
   const v2 = info.ruleVersion >= 2;
+  const story: Record<string, string> = {
+    POSTED_ONCHAIN: 'Posted, but the buyer reported nothing',
+    COMMITTED_PAYLOAD_VERIFIED: 'The buyer signed NOT_DELIVERED; the seller revealed the key',
+    COMMITTED_PAYLOAD_MISMATCH: 'The seller posted something else than it committed to',
+    POSTED_ONCHAIN_DISPUTED: 'Posted, and the buyer disputes it',
+    DELIVERED_ONCHAIN: 'Posted, but the buyer reported nothing',
+    BUYER_CLAIM_CONTRADICTED: 'Posted, but the buyer signed NOT_DELIVERED',
+  };
   // The newest order of each kind where the chain witness changes the outcome.
-  const changed = v2 ? (await Promise.all(['DELIVERED_ONCHAIN', 'BUYER_CLAIM_CONTRADICTED'].map((x) => pick(x)).map((id) => (id ? getOrder(id) : null)))).filter((d) => d !== null) : [];
+  const changed = v2 ? (await Promise.all(Object.keys(story).map((x) => pick(x)).map((id) => (id ? getOrder(id) : null)))).filter((d) => d !== null) : [];
   const f = pair.map((d) => facts(d, info));
   const sameFlow = f[0]!.rapid && f[1]!.rapid && f[0]!.share !== null && f[0]!.share === f[1]!.share && f[0]!.received === f[1]!.received;
   const differ = a.verdict?.verdict !== b.verdict?.verdict;
@@ -76,12 +84,12 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
           <h2 className="text-xl font-bold tracking-tight">What the chain witness changes</h2>
           <div className="card overflow-x-auto">
             <table className="grid-table min-w-[44rem]">
-              <thead><tr><th>Order</th><th>What happened</th><th>Rule version 1: receipts only</th><th>Rule version 2: chain witness</th></tr></thead>
+              <thead><tr><th>Order</th><th>What happened</th><th>Rule version 1: receipts only</th><th>Rule version {info.ruleVersion}: chain witness</th></tr></thead>
               <tbody>
                 {changed.map((d) => (
                   <tr key={d.order.id}>
-                    <td><Link className="link font-semibold" href={`/orders/${encodeURIComponent(d.order.id)}`}>{d.order.seller_id}</Link><div><OrderTags order={d.order} flags={[]} /></div></td>
-                    <td>{d.verdict?.verdict === 'BUYER_CLAIM_CONTRADICTED' ? 'Delivered, but the buyer signed NOT_DELIVERED' : 'Delivered, but the buyer reported nothing'}</td>
+                    <td><Link className="link font-semibold" href={`/orders/${encodeURIComponent(d.order.id)}`}>{d.order.seller_id}</Link><div><OrderTags order={d.order} flags={flagsOf(d.verdict?.flags_json).filter((x) => x !== 'RAPID_OUTFLOW')} /></div></td>
+                    <td>{story[d.verdict?.verdict]}</td>
                     <td><VerdictBadge verdict={d.v1?.verdict} /></td>
                     <td><VerdictBadge verdict={d.verdict?.verdict} /></td>
                   </tr>

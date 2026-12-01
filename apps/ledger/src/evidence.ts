@@ -59,6 +59,12 @@ export class EvidenceStore {
     const bundle = frozen ? JSON.parse(readFileSync(this.file(flowId), 'utf8')) : buildEvidence(this.ledger, flowId, new Date());
     return { frozen, evidenceHash: hashCanonical(bundle), bundle };
   }
+  /** The frozen decision, shown next to the live one. Null before freezing. */
+  frozen(flowId: string): { verdict: string; ruleVersion: number; at: string } | null {
+    if (!existsSync(this.file(flowId))) return null;
+    const b = JSON.parse(readFileSync(this.file(flowId), 'utf8')) as Row;
+    return { verdict: b.verdict, ruleVersion: b.ruleVersion, at: b.generatedAt };
+  }
   freeze(flowId: string, now: Date): Evidence {
     if (!existsSync(this.file(flowId))) writeFileSync(this.file(flowId), canonicalJson(buildEvidence(this.ledger, flowId, now)), { flag: 'wx' });
     return this.get(flowId);

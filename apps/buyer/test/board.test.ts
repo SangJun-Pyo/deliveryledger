@@ -13,6 +13,7 @@ const buyerKey = generatePrivateKey();
 const buyer = privateKeyToAccount(buyerKey);
 const identity: SellerIdentity = { id: 's1', account: privateKeyToAccount(generatePrivateKey()), faultRate: 0 };
 const stranger = privateKeyToAccount(generatePrivateKey());
+vi.setConfig({ testTimeout: 20_000 }); // some cases wait for real deadlines
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => { vi.restoreAllMocks(); for (const c of cleanups.splice(0).reverse()) await c(); });
 
@@ -24,7 +25,7 @@ async function world() {
   let offset = 0;
   const ledger = new Ledger({
     db: openDb(':memory:'), client, buyer: buyer.address, sellers: { s1: identity.account.address }, outflowWindowSec: 600, graceSec: 1,
-    ruleVersion: 2, revealWindowSec: 5, clockSkewMs: 1000, now: () => Date.now() + offset,
+    ruleVersion: 3, clockSkewMs: 1000, now: () => Date.now() + offset,
   });
   const watcher = new BoardWatcher(ledger, board);
   const token = 'test-token-of-sixteen-chars';
@@ -70,24 +71,28 @@ describe('chain witness', () => {
     const r = await w.buy({ demoFault: 'fail', reporting: false });
     await w.settle(20_000);
     expect(w.ledger.getOrder(r.flowId!)!.receipt).toBeNull();
-    expect(w.verdict(r.flowId!)).toBe('NON_DELIVERY_PROVEN');
+    expect(w.verdict(r.flowId!)).toBe('NOT_POSTED_BY_DEADLINE');
   });
   it('the chain fills a reporting gap', async () => {
     const w = await world();
     const r = await w.buy({ reporting: false });
     await w.settle(20_000);
-    expect(w.verdict(r.flowId!)).toBe('DELIVERED_ONCHAIN');
+    expect(w.verdict(r.flowId!)).toBe('POSTED_ONCHAIN');
     expect((w.ledger.getOrder(r.flowId!) as any).v1.verdict).toBe('INSUFFICIENT_EVIDENCE');
   });
-  it('a false NOT_DELIVERED is contradicted, marked induced, and counted for the buyer', async () => {
+  it('a false NOT_DELIVERED is disputed until the seller reveals, then counted for the buyer', async () => {
     const w = await world();
     const r = await w.buy({ demoFalseClaim: true });
     await w.settle(20_000);
     expect(r.receipt?.outcome).toBe('NOT_DELIVERED');
-    expect(w.verdict(r.flowId!)).toBe('BUYER_CLAIM_CONTRADICTED');
+    expect(w.verdict(r.flowId!)).toBe('POSTED_ONCHAIN_DISPUTED');
+    expect(w.ledger.buyers()[0]).toMatchObject({ claimsNotSupported: 0 });
+    expect((await fetch(`${w.sellerUrl}/disputes/${r.flowId}/reveal`, { method: 'POST' })).status).toBe(200);
+    expect(w.verdict(r.flowId!)).toBe('COMMITTED_PAYLOAD_VERIFIED');
+    expect((w.ledger.getOrder(r.flowId!)!.verdict as any).flags_json).toContain('BUYER_CLAIM_NOT_SUPPORTED_BY_PAYLOAD');
     expect(w.ledger.getOrder(r.flowId!)!.order).toMatchObject({ induced_false_claim: 1 });
     expect((w.ledger.getOrder(r.flowId!) as any).v1.verdict).toBe('NON_DELIVERY_SUSPECTED');
-    expect(w.ledger.buyers()[0]).toMatchObject({ claimsContradicted: 1, escalation: null });
+    expect(w.ledger.buyers()[0]).toMatchObject({ claimsNotSupported: 1, escalation: null });
   });
   it('garbage: dispute, reveal, public proof; no reveal without a dispute', async () => {
     const w = await world();
@@ -98,10 +103,10 @@ describe('chain witness', () => {
     const r = await w.buy({ key: 'k2', demoFault: 'garbage' });
     await w.settle();
     expect(r.receipt).toMatchObject({ outcome: 'INVALID_DELIVERY', commitmentMatched: false });
-    expect(w.verdict(r.flowId!)).toBe('DISPUTE_AWAITING_REVEAL');
+    expect(w.verdict(r.flowId!)).toBe('POSTED_ONCHAIN_DISPUTED');
     expect((await fetch(`${w.ledgerUrl}/cases/${r.flowId}/verify`)).status).toBe(409);
     expect((await reveal(r.flowId!)).status).toBe(200);
-    expect(w.verdict(r.flowId!)).toBe('INVALID_DELIVERY_PROVEN');
+    expect(w.verdict(r.flowId!)).toBe('COMMITTED_PAYLOAD_MISMATCH');
     expect(await (await fetch(`${w.ledgerUrl}/cases/${r.flowId}/verify`)).json()).toMatchObject({ keyMatches: true, decrypted: true, commitmentMatch: false, chainMatches: true });
   });
   it('a buyer lying about a valid delivery is answered by a reveal', async () => {
@@ -110,7 +115,7 @@ describe('chain witness', () => {
     const stored = JSON.parse(readFileSync(join(w.dir, 'seller.json'), 'utf8'))[0];
     const m = { orderId: orderIdOf(r.flowId!), ephemeralPrivKey: stored.board.ephemeralPrivKey };
     expect((await w.relay('reveal', { flowId: r.flowId, ephemeralPrivKey: m.ephemeralPrivKey, sellerSig: await signReveal(identity.account, w.board, m) })).status).toBe(200);
-    expect(w.verdict(r.flowId!)).toBe('DELIVERY_VALID_PROVEN');
+    expect(w.verdict(r.flowId!)).toBe('COMMITTED_PAYLOAD_VERIFIED');
   });
 });
 

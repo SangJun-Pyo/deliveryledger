@@ -35,7 +35,7 @@ const envSchema = z.object({
   HSK_TESTNET_EXPLORER: z.url().optional(),
   EVIDENCE_REGISTRY_ADDRESS: address.optional(),
   DELIVERY_BOARD_ADDRESS: address.optional(),
-  RULE_VERSION: z.enum(['1', '2']).default('2').transform(Number),
+  RULE_VERSION: z.enum(['1', '2', '3']).default('3').transform(Number),
   REVEAL_WINDOW_SEC: z.coerce.number().int().positive().default(300),
   PAYMENT_WINDOW_SEC: z.coerce.number().int().positive().default(120),
   PUBLIC_URL: z.url().optional(),

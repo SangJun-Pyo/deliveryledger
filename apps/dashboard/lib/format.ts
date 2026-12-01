@@ -22,7 +22,30 @@ export function sharePct(parts: string[], total: string | null | undefined): num
 export const txUrl = (explorers: Record<string, string>, chainId: number | null, tx: string | null | undefined) =>
   chainId !== null && tx && explorers[chainId] ? `${explorers[chainId]!.replace(/\/$/, '')}/tx/${tx}` : null;
 
+/** The glossary behind every badge: what a verdict shows, and what it does not. */
+export const GLOSSARY: Record<string, { proven: string; notProven: string }> = {
+  NOT_POSTED_BY_DEADLINE: { proven: 'No delivery was posted on the DeliveryBoard by the deadline; every block up to it was read.', notProven: 'That nothing was sent off-chain.' },
+  POSTED_ONCHAIN: { proven: 'A ciphertext was posted by the deadline.', notProven: 'That the buyer read it, or that it opens.' },
+  POSTED_ONCHAIN_DISPUTED: { proven: 'A ciphertext was posted, and the buyer signed a complaint afterwards. Nobody has opened it publicly.', notProven: 'Who is right. Nothing follows automatically.' },
+  COMMITTED_PAYLOAD_VERIFIED: { proven: 'The posted ciphertext opens to a payload that matches the commitment made before payment and fits the terms.', notProven: 'That the buyer agent read it, or that the data is good.' },
+  COMMITTED_PAYLOAD_MISMATCH: { proven: 'What was posted is not the committed payload, or does not fit the terms.', notProven: 'Why.' },
+  COMPLETED: { proven: 'Delivered according to the buyer, who signed that it matches. Under rule version 3 it was also posted on-chain.', notProven: 'That the data is good.' },
+  NO_COMMITMENT: { proven: 'No matching commitment was on-chain before the payment settled.', notProven: 'Whether anything was delivered.' },
+  INSUFFICIENT_EVIDENCE: { proven: 'The records do not decide the case.', notProven: 'Delivery or non-delivery.' },
+  NON_DELIVERY_SUSPECTED: { proven: 'The buyer recorded no valid delivery.', notProven: 'That the buyer is right.' },
+  PAYMENT_FAILED: { proven: 'HSP reported a failed payment.', notProven: 'Why.' },
+};
+export const explain = (verdict: string): string => {
+  const g = GLOSSARY[verdict];
+  return g ? `Proven: ${g.proven} Not proven: ${g.notProven}` : VERDICTS[verdict]?.hint ?? '';
+};
+
 export const VERDICTS: Record<string, { label: string; tone: 'good' | 'critical' | 'warning' | 'neutral'; icon: string; hint: string }> = {
+  NOT_POSTED_BY_DEADLINE: { label: 'Not posted by deadline', tone: 'critical', icon: '✕', hint: 'Paid, and nothing was posted on the DeliveryBoard by the deadline. Review.' },
+  POSTED_ONCHAIN: { label: 'Posted on-chain', tone: 'good', icon: '✓', hint: 'A ciphertext was posted by the deadline. There is no receipt that confirms its content.' },
+  POSTED_ONCHAIN_DISPUTED: { label: 'Posted, disputed', tone: 'warning', icon: '!', hint: 'Posted, and the buyer disputes it. Nobody has opened it publicly. Review.' },
+  COMMITTED_PAYLOAD_VERIFIED: { label: 'Committed payload verified', tone: 'good', icon: '✓', hint: 'Opened publicly: the payload matches the commitment made before payment.' },
+  COMMITTED_PAYLOAD_MISMATCH: { label: 'Committed payload mismatch', tone: 'critical', icon: '✕', hint: 'What was posted is not what the seller committed to before payment. Review.' },
   COMPLETED: { label: 'Completed', tone: 'good', icon: '✓', hint: 'The buyer signed for a delivery that matches the terms.' },
   NON_DELIVERY_SUSPECTED: { label: 'Non-delivery suspected', tone: 'critical', icon: '✕', hint: 'Paid, but the buyer records no valid delivery. Review.' },
   INSUFFICIENT_EVIDENCE: { label: 'Insufficient evidence', tone: 'warning', icon: '?', hint: 'Not enough buyer-side evidence. Confirm the receipt first.' },

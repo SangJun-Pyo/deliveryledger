@@ -117,6 +117,9 @@ export function buildLedgerApp(ledger: Ledger, o: LedgerAppOptions = {}): Fastif
 
   app.get('/health', async () => ({ status: 'ok' }));
   app.get('/orders', async () => ledger.listOrders());
-  app.get<{ Params: { id: string } }>('/orders/:id', async (req, reply) => ledger.getOrder(req.params.id) ?? reply.code(404).send({ error: 'unknown order' }));
+  app.get<{ Params: { id: string } }>('/orders/:id', async (req, reply) => {
+    const order = ledger.getOrder(req.params.id);
+    return order ? { ...order, frozen: o.evidence?.frozen(req.params.id) ?? null } : reply.code(404).send({ error: 'unknown order' });
+  });
   return app;
 }

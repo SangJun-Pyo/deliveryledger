@@ -64,7 +64,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - [x] Organizer contacts removed from history (original SPEC in ignored `data/SPEC.original.md`); commits use the GitHub noreply address
 
 ### M2
-- [x] Rules with tests, dashboard, contract tests, batch, compose file (image build untested: no Docker daemon)
+- [x] Rules with tests, dashboard, contract tests, batch, compose file; 12/1: both images build on EC2 (Linux), 142 tests and the mock hero pass inside, dashboard pages checked on simulated data
 - [ ] Deploy EvidenceRegistry to HSK testnet (needs OPERATOR_PRIVATE_KEY with gas), set EVIDENCE_REGISTRY_ADDRESS
 - [ ] Deploy to the EC2 server, rerun hero from its IP
 
@@ -80,6 +80,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 
 ## Server and HSP access
 - 인프라 정보는 `docs/INFRA.local.md` 참고 (gitignored; never put addresses, hosts or key paths in tracked files).
+- The Windows dev PC randomly fails local sockets with EFAULT (plain Node too, about 1.5% of listens): rerun failing tests, judge by Linux, prefer the server for real payments.
 - **HSP allowlist 요청함 (12/1 19:30 KST), 승인 대기.** Until the human confirms approval, do not contact HSP from any machine. Local `.env` is on `HSP_MODE=mock` meanwhile.
 
 ## Open items

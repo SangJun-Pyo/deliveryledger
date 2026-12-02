@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BigPicture } from '@/components/big-picture';
 import { DecisionTree } from '@/components/decision';
 import { Flow } from '@/components/flow';
 import { StatusBanner } from '@/components/status';
@@ -44,6 +45,11 @@ export default async function HowItWorks() {
           <Card title="Money looks the same">A reseller who passes on 80% of the money, and a seller who never delivers and passes on 80%, look identical in the money flow.</Card>
           <Card title="Receipts are one side's word">The seller&apos;s log says sent. The buyer&apos;s log says nothing came. Each side can be wrong, or lie.</Card>
         </div>
+      </section>
+
+      <section className="space-y-5">
+        <H2>The big picture</H2>
+        <BigPicture heading="h3" side />
       </section>
 
       <section id="flow" className="scroll-mt-4 space-y-5">

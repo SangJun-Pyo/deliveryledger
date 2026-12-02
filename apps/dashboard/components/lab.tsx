@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { FlowDiagram } from '@/components/brand';
+import { BigPicture } from '@/components/big-picture';
 import { SimulatedTag, VerdictBadge } from '@/components/ui';
 import { StatusBanner } from '@/components/status';
 import { Term } from '@/components/term';
@@ -259,12 +259,7 @@ export function LabClient({ replays, live, liveBoard, freeText, realPayments, rp
       </div>
       {items.length === 0 && (
         <section aria-label="How it works" className="space-y-6">
-          <div className="card p-4 sm:p-7"><FlowDiagram /></div>
-          <ol className="grid gap-3 sm:grid-cols-2">
-            {[['Commit', 'The seller puts a fingerprint of its exact answer on HSK Chain.'], ['Pay', 'The buyer agent pays through HSP, only with that commitment in place.'], ['Post', 'The seller posts the answer on HSK Chain, encrypted to the buyer.'], ['Prove', 'If it is something else, the buyer proves it. Anyone can check.']].map(([t, d], i) => (
-              <li key={t} className="card flex gap-4 p-5"><span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-lg font-bold text-page">{i + 1}</span><div><h2 className="text-lg font-bold">{t}</h2><p>{d}</p></div></li>
-            ))}
-          </ol>
+          <BigPicture />
           <p className="flex flex-wrap gap-x-6 gap-y-2 text-lg"><Link className="link font-semibold" href="/compare">See two orders side by side →</Link><Link className="link font-semibold" href="/">How it works →</Link></p>
         </section>
       )}

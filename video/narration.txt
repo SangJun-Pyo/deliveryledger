@@ -1,13 +1,13 @@
 # Narration for video A: NN [m:ss] text. Lines starting with # are ignored. Recorded files are NN.wav (or .mp3/.m4a/.flac).
 01 [0:00] An agent paid for data. HSP confirms the payment. But did it actually get the data?
-02 [0:07] Here, a buyer agent asks for an FX quote in plain words, and it becomes an order with a price and a deadline.
+02 [0:07] Here, a buyer agent asks for an FX quote in plain words, and it becomes a priced order.
 03 [0:16] Before any money moves, the seller commits on HSK Chain to the exact answer it will deliver. No commitment, no payment.
 04 [0:27] Then the buyer agent pays through HSP. This is a real HSP QA payment in Sepolia USDC.
 05 [0:39] After settlement, the seller posts the answer on HSK Chain, encrypted to the buyer. Everyone can see that it was posted, and when. Only the buyer can read it.
-06 [0:52] What if a seller takes the money and never posts? Then the chain alone proves it: nothing was posted by the deadline. No need to trust the buyer's word.
+06 [0:52] What if a seller never posts? Here the payment is simulated, but the board is real: the chain alone shows that nothing was posted by the deadline. No need to trust the buyer's word.
 07 [1:07] Now a harder case. The seller does post, but not what it committed to. From the outside, this looks like a normal delivery.
 08 [1:23] The buyer proves what the post decrypts to, without revealing its private key and without any help from the seller. The proof goes on HSK Chain too.
 09 [1:37] Anyone can re-check it, right in the browser. The answer does not match the commitment, so the verdict is committed payload mismatch. Fixed rules decide it, not AI.
 10 [1:54] Step by step: who acted, what was signed, and where each step lives on chain.
-11 [2:05] On the proof page, every line is read live from the chain, not from our database.
+11 [2:05] On the proof page, the board transactions are read live from HSK Chain, not from our database.
 12 [2:19] HSP settles the payment. DeliveryLedger shows what was posted, and lets anyone check it.

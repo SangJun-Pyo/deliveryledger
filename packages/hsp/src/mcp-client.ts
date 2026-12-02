@@ -7,10 +7,10 @@ import { assertExactNumbers, optionalString, parseChainConfig, parsePrepared, pa
 import type { LogFn } from './log.ts';
 import {
   HspBlockedError, HspSchemaError, HspToolError, REQUIRED_TOOLS,
-  type CreateOrderInput, type HspClient, type Hex, type PreparedPayment, type Protocol,
+  type CreateOrderInput, type HspClient, type Hex, type PaySelection, type PreparedPayment, type Protocol,
 } from './types.ts';
 
-const RAW_TOOLS = new Set(['get_chain_config', 'create_order']);
+const RAW_TOOLS = new Set(['get_chain_config', 'create_order', 'get_order']);
 /** One file per call, written as received; numbers stay as the transport delivered them. */
 function saveRaw(dir: string, tool: string, args: unknown, response: unknown) {
   mkdirSync(dir, { recursive: true });
@@ -23,7 +23,8 @@ type Args = Record<string, unknown>;
 export interface LiveTool { name: string; description?: string; inputSchema: Record<string, unknown> }
 
 /** rawDir: every get_chain_config and create_order request and response is also saved there as one JSON file, unchanged (for fitting cart.ts to the live schema). */
-export interface McpOptions { url: string; merchantName: string; log: LogFn; timeoutMs?: number; rawDir?: string }
+/** pay: which enabled token to use; without it a config listing several tokens is refused. */
+export interface McpOptions { url: string; merchantName: string; log: LogFn; timeoutMs?: number; rawDir?: string; pay?: PaySelection }
 
 function rethrowConnection(e: unknown, url: string): never {
   const msg = e instanceof Error ? e.message : String(e);
@@ -146,7 +147,7 @@ export class McpHspClient implements HspClient {
   }
 
   async getChainConfig() {
-    return parseChainConfig(await this.call('get_chain_config', {}), false);
+    return parseChainConfig(await this.call('get_chain_config', {}), false, this.opts.pay);
   }
 
   async createOrder(input: CreateOrderInput) {

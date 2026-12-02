@@ -104,6 +104,8 @@ const isQuoteExpired = (e: unknown) => e instanceof HspToolError && e.code === '
 
 /** prepare → check → approve → sign → finalize → approve → submit. Re-prepares (new quote, new signature) on expiry. */
 export async function payOrder(o: PayOptions): Promise<void> {
+  // Live create_order description: "after the order is created, call get_order with flow_id before signing".
+  await o.client.getOrder(o.flowId);
   for (let attempt = 1; attempt <= 3; attempt++) {
     const preparedAt = Date.now();
     const p = await o.client.preparePayment({ flowId: o.flowId, payer: o.account.address, protocol: o.chain.paymentProtocol });

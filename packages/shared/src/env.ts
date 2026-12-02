@@ -17,6 +17,9 @@ const envSchema = z.object({
   APPROVAL_MODE: z.enum(['manual', 'policy']).default('manual'),
   PAY_ONCE_MAX_RAW: z.string().regex(/^\d+$/).default('1500000'),
   PAYMENT_RPC_URL: z.url().optional(),
+  // get_chain_config lists every enabled network and token: pay with exactly this one (Circle faucet USDC on Sepolia).
+  HSP_PAY_CHAIN_ID: z.coerce.number().int().positive().default(11155111),
+  HSP_PAY_TOKEN: z.string().min(1).default('USDC'),
   UPSTREAM_WALLET: address.optional(),
   UPSTREAM_SHARE: z.coerce.number().gt(0).max(1).default(0.8),
   SLA_SECONDS: z.coerce.number().int().positive().default(60),

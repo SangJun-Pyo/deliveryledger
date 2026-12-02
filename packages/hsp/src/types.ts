@@ -19,6 +19,9 @@ export interface ChainConfig {
   simulated: boolean;
 }
 
+/** Which enabled token to pay with, when get_chain_config lists several: chain id and exact symbol. */
+export interface PaySelection { chainId: number; symbol: string }
+
 export interface CreateOrderInput {
   merchantName: string;
   payTo: Hex;

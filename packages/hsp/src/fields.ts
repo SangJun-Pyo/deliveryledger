@@ -1,4 +1,4 @@
-import { HspSchemaError, type ChainConfig, type Hex, type PaymentStatus, type PreparedPayment, type Protocol } from './types.ts';
+import { HspSchemaError, type ChainConfig, type Hex, type PaySelection, type PaymentStatus, type PreparedPayment, type Protocol } from './types.ts';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -55,7 +55,30 @@ export function assertExactNumbers(value: unknown): void {
   if (typeof value === 'object' && value !== null) Object.values(value).forEach(assertExactNumbers);
 }
 
-export function parseChainConfig(raw: unknown, simulated: boolean): ChainConfig {
+/**
+ * Live shape (12/2): {networks: [{chain_id, name}], tokens: [{chain_id, address, symbol, decimals, payment_protocol}]}, every enabled one.
+ * Picks the one token with the selected chain id and exact symbol; none or several stays undefined (refuse, never guess).
+ */
+function selectFromLists(raw: Obj, pay: PaySelection | undefined, simulated: boolean): ChainConfig {
+  const tokens = (raw.tokens as unknown[]).filter(isObj);
+  const hits = pay ? tokens.filter((t) => Number(t.chain_id) === pay.chainId && t.symbol === pay.symbol) : tokens;
+  const t = hits.length === 1 ? hits[0]! : undefined;
+  const nets = t ? (raw.networks as unknown[]).filter(isObj).filter((n) => Number(n.chain_id) === Number(t.chain_id)) : [];
+  const ambiguous = [...(hits.length > 1 ? ['token'] : []), ...(nets.length > 1 ? ['network'] : [])];
+  const protocol = typeof t?.payment_protocol === 'string' ? t.payment_protocol.toLowerCase() : undefined;
+  return {
+    network: nets.length === 1 && typeof nets[0]!.name === 'string' ? nets[0]!.name : undefined,
+    chainId: t && Number.isInteger(Number(t.chain_id)) ? Number(t.chain_id) : undefined,
+    tokenAddress: typeof t?.address === 'string' && /^0x[0-9a-fA-F]{40}$/.test(t.address) ? (t.address.toLowerCase() as Hex) : undefined,
+    coin: typeof t?.symbol === 'string' ? t.symbol : undefined,
+    decimals: typeof t?.decimals === 'number' && Number.isInteger(t.decimals) ? t.decimals : undefined,
+    paymentProtocol: protocol === 'eip3009' || protocol === 'permit2' ? protocol : undefined,
+    ambiguous, raw, simulated,
+  };
+}
+
+export function parseChainConfig(raw: unknown, simulated: boolean, pay?: PaySelection): ChainConfig {
+  if (isObj(raw) && Array.isArray(raw.tokens) && Array.isArray(raw.networks)) return selectFromLists(raw, pay, simulated);
   const ambiguous: string[] = [];
   function one<T>(label: string, values: T[]): T | undefined {
     const distinct = [...new Set(values)];

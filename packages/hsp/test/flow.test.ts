@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { recoverTypedDataAddress } from 'viem';
@@ -101,6 +102,28 @@ describe('signExact', () => {
 });
 
 describe('parsing', () => {
+  // The get_chain_config response of 12/2, as received: every enabled network and token.
+  const live = JSON.parse(readFileSync(new URL('./fixtures/chain-config.live.json', import.meta.url), 'utf8'));
+  it('picks exactly the selected token from the live list', () => {
+    expect(requireUsableChain(parseChainConfig(live, false, { chainId: 11155111, symbol: 'USDC' }))).toEqual({
+      network: 'sepolia', chainId: 11155111, tokenAddress: '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238', coin: 'USDC', decimals: 6, paymentProtocol: 'eip3009',
+    });
+    // USDC1 is another USDC on Sepolia: exact symbol only.
+    expect(parseChainConfig(live, false, { chainId: 11155111, symbol: 'USDC1' }).tokenAddress).toBe('0x56dc763551f106c9ea80cca0521f7a7bca79ec9e');
+  });
+  it('refuses the live list without a selection, or with one that matches nothing', () => {
+    expect(() => requireUsableChain(parseChainConfig(live, false))).toThrow(/several values for token/);
+    expect(() => requireUsableChain(parseChainConfig(live, false, { chainId: 11155111, symbol: 'usdc' }))).toThrow(/could not determine/);
+    expect(() => requireUsableChain(parseChainConfig(live, false, { chainId: 1, symbol: 'USDC' }))).toThrow(/could not determine/);
+  });
+  it('builds the cart in the live create_order shape', () => {
+    const chain = requireUsableChain(parseChainConfig(live, false, { chainId: 11155111, symbol: 'USDC' }));
+    const c = buildCartMandate({ orderId: 'o1', chain, payTo: seller, priceUsd: 1, description: 'fx', expiresAt: new Date(0) }) as any;
+    expect(c.contents.user_cart_confirmation_required).toBe(true);
+    expect(c.contents.payment_request.method_data).toEqual([{ supported_methods: 'https://www.x402.org/', data: {
+      x402Version: 2, network: 'sepolia', chain_id: 11155111, contract_address: '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238', pay_to: seller, coin: 'USDC' } }]);
+    expect(c.contents.payment_request.details.total.amount).toEqual({ currency: 'USD', value: '1.00' });
+  });
   it('refuses to guess between several tokens', () => {
     const c = parseChainConfig({ network: 'eip155:133', payment_protocol: 'eip3009', tokens: [
       { token_address: `0x${'1'.repeat(40)}` }, { token_address: `0x${'2'.repeat(40)}` } ] }, false);

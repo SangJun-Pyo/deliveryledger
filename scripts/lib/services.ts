@@ -60,7 +60,7 @@ export async function createContext(opts: { mock: boolean; dataDir?: string }): 
   const dataDir = opts.dataDir ? resolve(root, opts.dataDir) : mock ? join(root, 'data', realBoard ? 'board' : 'mock', new Date().toISOString().replace(/[:.]/g, '-')) : join(root, 'data');
   mkdirSync(dataDir, { recursive: true });
   const log = jsonlLogger(join(dataDir, 'hsp-log.jsonl'));
-  const client: HspClient = mock ? new MockHspClient({ log }) : new McpHspClient({ url: env.HSP_MCP_URL, merchantName: env.MERCHANT_NAME, log, rawDir: join(root, 'data', 'hsp-raw') });
+  const client: HspClient = mock ? new MockHspClient({ log }) : new McpHspClient({ url: env.HSP_MCP_URL, merchantName: env.MERCHANT_NAME, pay: { chainId: env.HSP_PAY_CHAIN_ID, symbol: env.HSP_PAY_TOKEN }, log, rawDir: join(root, 'data', 'hsp-raw') });
   const chain = requireUsableChain(await client.getChainConfig());
   const operatorLane = createLane();
   const board = !v2 ? null : offline ? new MemoryBoard() : viemBoard({

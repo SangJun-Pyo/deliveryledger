@@ -10,7 +10,7 @@ async function main() {
   if (env.HSP_MODE !== 'mcp') throw new Error('hsp:check talks to the real HSP; set HSP_MODE=mcp');
   const data = join(root, 'data');
   mkdirSync(data, { recursive: true });
-  const client = new McpHspClient({ url: env.HSP_MCP_URL, merchantName: env.MERCHANT_NAME, log: jsonlLogger(join(data, 'hsp-log.jsonl')), rawDir: join(data, 'hsp-raw') });
+  const client = new McpHspClient({ url: env.HSP_MCP_URL, merchantName: env.MERCHANT_NAME, pay: { chainId: env.HSP_PAY_CHAIN_ID, symbol: env.HSP_PAY_TOKEN }, log: jsonlLogger(join(data, 'hsp-log.jsonl')), rawDir: join(data, 'hsp-raw') });
   try {
     console.log('health:', JSON.stringify(await client.health()));
     const tools = await client.toolSchemas();

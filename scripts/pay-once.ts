@@ -64,7 +64,7 @@ async function main() {
 
   const client: HspClient = mock
     ? new MockHspClient({ log })
-    : new McpHspClient({ url: env.HSP_MCP_URL, merchantName: env.MERCHANT_NAME, log, rawDir: join(root, 'data', 'hsp-raw') });
+    : new McpHspClient({ url: env.HSP_MCP_URL, merchantName: env.MERCHANT_NAME, pay: { chainId: env.HSP_PAY_CHAIN_ID, symbol: env.HSP_PAY_TOKEN }, log, rawDir: join(root, 'data', 'hsp-raw') });
   try {
     let state: State | null = !mock && existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : null;
 

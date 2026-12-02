@@ -118,8 +118,8 @@ Prefix with `corepack` if pnpm is not on PATH.
 
 ## Open items
 - [ ] IP allowlist approval (local PC + EC2); then set `HSP_MODE=mcp`, run `hsp:check` once, and only then `claude mcp add`
-- [ ] Network/token and payment_protocol returned by `get_chain_config`
-- [ ] `create_order` live schema: `buildCartMandate` in `packages/hsp/src/cart.ts` is PROVISIONAL (method_data.data names, amount.value type, whether terms can be embedded)
+- [x] 12/2 `get_chain_config` (from the EC2 IP): lists 5 testnets and 11 tokens; we pay with `HSP_PAY_CHAIN_ID`/`HSP_PAY_TOKEN` (default Sepolia 11155111, exact symbol `USDC` = `0x1c7D…7238`, eip3009, 6 decimals; `USDC1` is a different token). Fixture: `packages/hsp/test/fixtures/chain-config.live.json`
+- [ ] `create_order`: `buildCartMandate` fitted 12/2 to the live description (supported_methods string, user_cart_confirmation_required, coin); first real response comes with `pay:once` (`data/hsp-raw/`). `payOrder` calls `get_order` before signing, as the description requires
 - [ ] Whether the live `pay_to` / EIP-712 recipient is the seller wallet (checks currently require it)
 - [ ] Minimum order amount (start at 1 USD)
 - [ ] Circle faucet daily limit (caps real batch orders)

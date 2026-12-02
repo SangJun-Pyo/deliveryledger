@@ -110,6 +110,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - [ ] `pnpm pay:once` reaches payment-safe/finalized with attribution_verified=true
 
 ## Server and HSP access
+- Server `.env` backup `.env.bak-20261202` (before the 12/2 env:push) stays on the server until the hackathon ends.
 - 인프라 정보는 `docs/INFRA.local.md` 참고 (gitignored; never put addresses, hosts or key paths in tracked files).
 - The Windows dev PC randomly fails local sockets with EFAULT (plain Node too, about 1.5% of listens): rerun failing tests, judge by Linux, prefer the server for real payments.
 - **HSP allowlist 요청함 (12/1 19:30 KST); 12/2 allowlist 시트에 IP 등록, 승인 대기 (12/2 밤~12/3 아침 예상).** Until the human confirms approval, do not contact HSP from any machine. Local `.env` is on `HSP_MODE=mock` meanwhile.

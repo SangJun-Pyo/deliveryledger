@@ -69,6 +69,10 @@ async function main() {
     return word === 'EXPLAIN' ? 'explain' : word === 'PROOF' ? 'proof' : null;
   }
   let lastParse = 0;
+  // The parse spends our Anthropic credit on a public page: one per 5 s and at most PARSE_PER_DAY per UTC day.
+  const PARSE_PER_DAY = 300;
+  let parseDay = '';
+  let parsesToday = 0;
 
   const app = Fastify({ bodyLimit: 2048, forceCloseConnections: true });
   const body = z.object({ scenario: z.string().max(8).optional(), text: z.string().max(300).optional() });
@@ -79,6 +83,10 @@ async function main() {
     if (scenario === undefined && b.data.text) {
       if (!ai) return reply.code(409).send({ error: 'free-text parsing is off in this demo' });
       if (Date.now() - lastParse < 5000) return reply.code(429).send({ error: 'Too many requests. Try again in a few seconds.' });
+      const day = new Date().toISOString().slice(0, 10);
+      if (day !== parseDay) { parseDay = day; parsesToday = 0; }
+      if (parsesToday >= PARSE_PER_DAY) return reply.code(429).send({ error: 'Free-text questions are used up for today. The prompts above still work.' });
+      parsesToday++;
       lastParse = Date.now();
       // Parsing only chooses; the page then runs the replay or asks for a live run explicitly.
       try {

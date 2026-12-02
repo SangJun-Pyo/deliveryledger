@@ -1,6 +1,9 @@
 // Drives McpHspClient over real Streamable HTTP against a local server (not HSP).
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Server as McpServer } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -28,7 +31,7 @@ const schemas: Record<string, ReturnType<typeof obj>> = {
 };
 
 type Call = { name: string; arguments?: Record<string, unknown> };
-async function start(handle: (c: Call) => string | { isError: true; text: string }, o: { omit?: string; status?: number } = {}) {
+async function start(handle: (c: Call) => string | { isError: true; text: string }, o: { omit?: string; status?: number; rawDir?: string } = {}) {
   const calls: Call[] = [];
   const logs: Record<string, unknown>[] = [];
   let hits = 0;
@@ -51,7 +54,7 @@ async function start(handle: (c: Call) => string | { isError: true; text: string
   });
   await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-  client = new McpHspClient({ url, merchantName: 'FinVibe', log: (e) => void logs.push(e), timeoutMs: 5000 });
+  client = new McpHspClient({ url, merchantName: 'FinVibe', log: (e) => void logs.push(e), timeoutMs: 5000, ...(o.rawDir ? { rawDir: o.rawDir } : {}) });
   return { client, calls, logs, hits: () => hits };
 }
 
@@ -79,6 +82,23 @@ describe('McpHspClient', () => {
     expect(logs.map((l) => l.kind)).toEqual(['request', 'response']);
     await client.queryPayment({ flowId: 'f1' });
     expect(calls[1]!.arguments).toEqual({ flow_id: 'f1', expected_merchant_name: 'FinVibe' });
+  });
+  it('saves create_order request and response unchanged when rawDir is set, and nothing for other tools', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hsp-raw-'));
+    try {
+      const body = JSON.stringify({ data: { flow_id: 'f1', payment_request_id: 'p1', extra: { amount: '1.00' } } });
+      const { client } = await start(() => body, { rawDir: dir });
+      await client.createOrder({ merchantName: 'FinVibe', payTo: '0x01', cartMandate: { contents: { id: 'c1' } } });
+      await client.queryPayment({ flowId: 'f1' });
+      const files = readdirSync(dir);
+      expect(files).toHaveLength(1);
+      expect(files[0]).toMatch(/^create_order\./);
+      const saved = JSON.parse(readFileSync(join(dir, files[0]!), 'utf8'));
+      expect(saved.args).toMatchObject({ merchant_name: 'FinVibe', cart_mandate: { contents: { id: 'c1' } } });
+      expect(saved.response.content[0].text).toBe(body);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
   it('sends nothing when arguments do not match the live schema', async () => {
     const { client, calls } = await start(() => '{}');

@@ -22,12 +22,13 @@ Node 22.12+, pnpm 10 workspaces (via corepack), TypeScript strict run by tsx (no
 Prefix with `corepack` if pnpm is not on PATH.
 
 - `pnpm install`, then `pnpm hooks:install`
-- `pnpm test`, `pnpm typecheck`, `pnpm check:secrets`
+- `pnpm test`, `pnpm typecheck` (includes the dashboard), `pnpm check:secrets`
+- `pnpm deploy:server [-- --check]`: typecheck + dashboard production build locally, then ships the committed HEAD and checks the public/closed paths; nothing is sent if a check fails. Steps in `docs/RUNBOOK.md`
 - `pnpm keys:init`: fills empty testnet keys in `.env`, prints addresses only, never replaces a key
 - `pnpm fund:sellers`: 0.01 Sepolia ETH from buyer to each seller; asks first, run by the human only
 - `pnpm env:push`: lists what would go to the server `.env`; sends only with `-- --go` after the human has seen the list; never `UPSTREAM_PRIVATE_KEY`
 - `pnpm e2e`: clicks through the dashboard in Chrome on SIMULATED data
-- `pnpm hsp:check`: real HSP, read-only; saves `data/hsp-tools.json` and `data/chain-config.json`
+- `pnpm hsp:check`: real HSP, read-only; saves `data/hsp-tools.json`, `data/chain-config.json`; every real `get_chain_config` / `create_order` request and response also goes unchanged to `data/hsp-raw/` (for fitting `cart.ts`). Real-HSP order of steps: `docs/RUNBOOK.md`
 - `pnpm pay:once`: one real 1 USD payment, manual approval
 - `pnpm pay:once:mock`: offline, SIMULATED
 - `pnpm demo:hero`: T1-T5 on real HSP; with `HSP_MODE=mock` payments are SIMULATED but DeliveryBoard transactions are REAL (costs operator HSK), records in `data/board/<time>`; `-- --only T1,T4` picks scenarios; on real HSP a rerun resumes, `-- --run NAME` starts a new set
@@ -67,10 +68,11 @@ Prefix with `corepack` if pnpm is not on PATH.
 - v2 refines addendum §4 so that "proven" stays true: deadline = max(deliverBy, settlement + SLA) + grace; absence counts only up to the last board block read; complaints signed before the delivery (15 s clock tolerance) are ignored; the reveal window runs from the receipt's arrival; a revealed key that does not fit the ciphertext is no reveal.
 - The v2 payload has no flowId/termsHash (it is committed before the order exists); the order binding is the seller-signed on-chain commitment, and termsHash covers the commitment.
 - Payment window (commitment to payment): 300 s on real HSP, 120 s simulated, unless `PAYMENT_WINDOW_SEC` is set. The hero waits up to 12 min for anchors on real HSP.
-- Public exposure: only the paths in `Caddyfile` (pages, static assets, icons, `og.png`). `pnpm brand` renders icons and og.png from `brand/`; `VIDEO_URL` is in `components/brand.tsx`. The lab is always `HSP_MODE=mock`, visitor runs are limited (1/min, 30/day, 0.03 HSK floor, T1/T2/T5, no visitor input reaches keys or addresses). /lab verifies in the visitor's browser (`apps/dashboard/lib/verify.ts`, independent of `packages/shared`, tested against it).
+- Public exposure: only the paths in `Caddyfile` (pages, static assets, icons, `og.png`). `pnpm brand` renders icons and og.png from `brand/`; `VIDEO_URL` is in `components/brand.tsx`. The lab is always `HSP_MODE=mock`, visitor runs are limited (1/min, 30/day, 0.03 HSK floor, T1/T2/T5, no visitor input reaches keys or addresses). Free-text parsing (needs `ANTHROPIC_API_KEY` on the server) is limited to one per 5 s and 300 per UTC day. /lab verifies in the visitor's browser (`apps/dashboard/lib/verify.ts`, independent of `packages/shared`, tested against it).
 - The seller delivers when it sees the settlement itself, never because the buyer asks. It reveals only voluntarily while the ledger records a dispute.
 - Board rows carry their own `simulated` label: a SIMULATED payment can have a real board transaction.
 - Simulated cases are frozen but never anchored. A receipt with a bad signature counts as no receipt.
+  - **One exception (decided 12/2):** if HSP is not approved by 12/3 10:00 KST, the SIMULATED hero cases T1-T5 of the recorded run are anchored with `pnpm anchor:simulated -- --go`, only on the human's order at that time. The automatic anchorer never does it. Bundles keep `simulated: true`, the uri is the bundle on GitHub at a fixed commit, and pages say "SIMULATED payment, real anchor". Dry run 12/2: 5 anchors, about 0.00038 HSK.
 - Received amount comes from the settlement tx logs (`payments.received_raw`). Anchors are keyed by case and chain, so hero cases can be re-anchored on mainnet.
 - non_delivery_rate = non-delivery / (completed + non-delivery + insufficient).
 
@@ -110,7 +112,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 ## Server and HSP access
 - 인프라 정보는 `docs/INFRA.local.md` 참고 (gitignored; never put addresses, hosts or key paths in tracked files).
 - The Windows dev PC randomly fails local sockets with EFAULT (plain Node too, about 1.5% of listens): rerun failing tests, judge by Linux, prefer the server for real payments.
-- **HSP allowlist 요청함 (12/1 19:30 KST), 승인 대기.** Until the human confirms approval, do not contact HSP from any machine. Local `.env` is on `HSP_MODE=mock` meanwhile.
+- **HSP allowlist 요청함 (12/1 19:30 KST); 12/2 allowlist 시트에 IP 등록, 승인 대기 (12/2 밤~12/3 아침 예상).** Until the human confirms approval, do not contact HSP from any machine. Local `.env` is on `HSP_MODE=mock` meanwhile.
 
 ## Open items
 - [ ] IP allowlist approval (local PC + EC2); then set `HSP_MODE=mcp`, run `hsp:check` once, and only then `claude mcp add`

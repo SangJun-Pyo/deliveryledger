@@ -71,6 +71,8 @@ async function load(): Promise<Proof> {
   }
   readTo = head;
 
+  // Cases of recorded runs whose payment was SIMULATED (anchored only by the 12/2 exception).
+  const simulated = new Set(allReplays().flatMap((r) => Object.values(r.cases).filter((c) => c.simulatedPayment).map((c) => keccak256(stringToBytes(c.flowId)).toLowerCase())));
   const at = (l: Log, address: string) => l.address.toLowerCase() === address.toLowerCase();
   const lines = async (address: string, event: string, title: (args: any) => string) => {
     const events = parseEventLogs({ abi, logs: [...logs.values()].filter((l) => at(l, address)), strict: true }).filter((e) => e.eventName === event).slice(-150).reverse();
@@ -81,7 +83,7 @@ async function load(): Promise<Proof> {
     lines(contracts.board.address, 'Delivered', (a) => `Encrypted delivery posted${a.late ? ', late' : ''}`),
     lines(contracts.board.address, 'DecryptionProof', () => 'Buyer decryption proof'),
     lines(contracts.board.address, 'KeyRevealed', () => 'Seller revealed the delivery key'),
-    lines(contracts.registry.address, 'CaseAnchored', (a) => `Evidence hash anchored (rule version ${a.ruleVersion})`),
+    lines(contracts.registry.address, 'CaseAnchored', (a) => `Evidence hash anchored (rule version ${a.ruleVersion})${simulated.has(String(a.caseId).toLowerCase()) ? ' · SIMULATED payment, real anchor' : ''}`),
   ]);
   const { payments, failed } = await hspPayments();
   return {

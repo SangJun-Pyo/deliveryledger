@@ -79,7 +79,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   for (const e of of('ledger', 'VERDICT')) if (!['PENDING_PAYMENT', 'AWAITING_DELIVERY'].includes(e.payload.to) && e.payload.from !== e.payload.to) {
     steps.push({ at: e.at, who: 'Ledger', title: VERDICTS[e.payload.to]?.label ?? e.payload.to, body: <span className="text-muted">Rule {e.payload.rule}</span> });
   }
-  for (const a of d.anchors) steps.push({ at: a.anchored_at, who: 'HSK Chain', title: `Evidence hash anchored (chain ${a.chain_id})`, body: <Hash value={a.tx_hash} href={txUrl(info.explorers, a.chain_id, a.tx_hash)} /> });
+  for (const a of d.anchors) steps.push({ at: a.anchored_at, who: 'HSK Chain', title: `Evidence hash anchored (chain ${a.chain_id})${o.simulated ? ' · SIMULATED payment, real anchor' : ''}`, body: <Hash value={a.tx_hash} href={txUrl(info.explorers, a.chain_id, a.tx_hash)} /> });
   steps.sort((a, b) => Date.parse(a.at ?? '') - Date.parse(b.at ?? ''));
 
   return (
@@ -130,7 +130,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               <div><dt className="font-semibold">Frozen bundle{d.frozen && ` (rule v${d.frozen.ruleVersion}, ${time(d.frozen.at)})`}</dt><dd>{d.frozen ? <>{VERDICTS[d.frozen.verdict]?.label ?? d.frozen.verdict}{d.frozen.verdict !== v?.verdict && <div className="text-muted">The live verdict changed after freezing.</div>}</> : 'not frozen yet'}</dd></div>
             </dl>
             <p className="text-sm text-muted">Settlement: <Hash value={p.tx_hash} href={payTx} /></p>
-            <p className="text-sm text-muted">Anchor: {d.anchors.length ? <Hash value={d.anchors[0]!.tx_hash} href={txUrl(info.explorers, d.anchors[0]!.chain_id, d.anchors[0]!.tx_hash)} /> : o.simulated ? 'simulated cases are not anchored' : 'not anchored yet'}</p>
+            <p className="text-sm text-muted">Anchor: {d.anchors.length ? <><Hash value={d.anchors[0]!.tx_hash} href={txUrl(info.explorers, d.anchors[0]!.chain_id, d.anchors[0]!.tx_hash)} />{o.simulated ? ' (SIMULATED payment, real anchor)' : ''}</> : o.simulated ? 'simulated cases are not anchored' : 'not anchored yet'}</p>
             {PUBLIC_MODE ? <a className="link" href={`/cases/${encodeURIComponent(id)}/evidence`}>Open the evidence bundle (JSON)</a> : <Link className="link" href={`/evidence/${encodeURIComponent(id)}`}>Open the evidence bundle</Link>}
           </div>
           {!PUBLIC_MODE && <div className="card p-5"><Explain id={id} available={info.explain} /></div>}

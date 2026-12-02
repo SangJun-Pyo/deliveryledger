@@ -25,6 +25,8 @@
     "report": "tsx scripts/report.ts",
     "deploy:registry": "tsx scripts/deploy-registry.ts",
     "deploy:board": "tsx scripts/deploy-registry.ts --board",
+    "anchor:simulated": "tsx scripts/anchor-simulated.ts",
+    "deploy:server": "tsx scripts/deploy.ts",
     "demo:batch": "tsx scripts/run-batch.ts",
     "demo:hero": "tsx scripts/run-hero.ts",
     "demo:hero:mock": "tsx scripts/run-hero.ts --mock",
@@ -33,7 +35,7 @@
     "test": "vitest run",
     "test:contracts": "node scripts/forge.mjs test --root contracts",
     "build:contracts": "node scripts/forge.mjs build --root contracts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/dashboard",
     "check:secrets": "sh .githooks/pre-commit",
     "hooks:install": "git config core.hooksPath .githooks"
   },

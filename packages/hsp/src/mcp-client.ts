@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Ajv2020 } from 'ajv/dist/2020.js';
@@ -8,10 +10,20 @@ import {
   type CreateOrderInput, type HspClient, type Hex, type PreparedPayment, type Protocol,
 } from './types.ts';
 
+const RAW_TOOLS = new Set(['get_chain_config', 'create_order']);
+/** One file per call, written as received; numbers stay as the transport delivered them. */
+function saveRaw(dir: string, tool: string, args: unknown, response: unknown) {
+  mkdirSync(dir, { recursive: true });
+  const at = new Date().toISOString();
+  writeFileSync(join(dir, `${tool}.${at.replace(/[:.]/g, '-')}.json`), `${JSON.stringify({ tool, at, args, response }, null, 2)}
+`);
+}
+
 type Args = Record<string, unknown>;
 export interface LiveTool { name: string; description?: string; inputSchema: Record<string, unknown> }
 
-export interface McpOptions { url: string; merchantName: string; log: LogFn; timeoutMs?: number }
+/** rawDir: every get_chain_config and create_order request and response is also saved there as one JSON file, unchanged (for fitting cart.ts to the live schema). */
+export interface McpOptions { url: string; merchantName: string; log: LogFn; timeoutMs?: number; rawDir?: string }
 
 function rethrowConnection(e: unknown, url: string): never {
   const msg = e instanceof Error ? e.message : String(e);
@@ -109,6 +121,7 @@ export class McpHspClient implements HspClient {
       rethrowConnection(e, this.opts.url);
     }
     this.opts.log({ kind: 'response', simulated: false, tool, ms: Date.now() - started, response: res });
+    if (this.opts.rawDir && RAW_TOOLS.has(tool)) saveRaw(this.opts.rawDir, tool, args, res);
 
     const content = Array.isArray(res.content) ? (res.content as { type: string; text?: string }[]) : [];
     const text = content.filter((c) => c.type === 'text').map((c) => c.text ?? '').join('');

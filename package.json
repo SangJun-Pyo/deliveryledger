@@ -21,6 +21,8 @@
     "lab:export": "tsx scripts/lab-export.ts",
     "import:orders": "tsx scripts/import-orders.ts",
     "bond": "tsx scripts/bond.ts",
+    "video:voice": "tsx scripts/video-voice.ts",
+    "mainnet": "tsx scripts/mainnet.ts",
     "brand": "tsx scripts/brand.ts",
     "video": "tsx scripts/video.ts",
     "measure": "tsx scripts/measure.ts",

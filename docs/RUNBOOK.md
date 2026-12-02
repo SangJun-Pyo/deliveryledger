@@ -122,3 +122,24 @@ L$ pnpm lab:export -- --run data/board/<run> && git commit ... && pnpm deploy:se
 ```
 
 Each anchor's `uri` is the bundle on GitHub at a fixed commit. Pages show "SIMULATED payment, real anchor" for these cases.
+
+## HSK mainnet (chain 177): only on the human's order
+
+```
+L$ pnpm mainnet                                         # plan: operator balance, gas price, HSK per step; sends nothing
+L$ pnpm mainnet deploy --contract registry --go         # EvidenceRegistry -> data/mainnet.json
+L$ pnpm mainnet anchor --run data/ec2 --publish         # copies the real T1/T5 bundles to evidence/ec2/
+L$ git add evidence && git commit ... && git push
+L$ pnpm mainnet anchor --run data/ec2 --go              # refuses unless the bundles are on origin/main unchanged
+```
+
+Mainnet takes the real HSP cases only (bundle `simulated: false`). Board and bond (`--contract board`, `--contract bond`) are prepared but not planned. Every send needs `--go` and an operator balance of twice the estimate. Plan on 12/2 at 500 gwei: registry + two anchors ~0.21 HSK (0.42 HSK with the 2x check); everything ~1.32 HSK. The local `.env` and the server stay on testnet; the script takes `HSK_MAINNET_RPC` or `https://mainnet.hsk.xyz`.
+
+## Narrated video A
+
+```
+L$ pnpm video:voice -- --dir video/work/voice --tts     # Piper (video/.piper), voice en_US-ljspeech-high (public-domain dataset)
+L$ pnpm video:voice -- --dir <folder>                  # your own recordings 01..12 (.wav/.mp3/.m4a/.flac)
+```
+
+Lines and start times are in `video/narration.txt`. A clip longer than its slot is sped up to at most 1.15x; beyond that nothing is written and the lines are listed. Output `video/out/deliveryledger_demo_A_voice.mp4`; the silent `deliveryledger_demo_A.mp4` is not changed. Piper setup: `python -m venv video/.piper/venv`, `pip install piper-tts` (GPL-3.0 tool; the generated audio is ours), voice files from `rhasspy/piper-voices` into `video/.piper/voices/`.

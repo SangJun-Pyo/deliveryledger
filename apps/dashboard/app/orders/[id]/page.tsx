@@ -5,6 +5,7 @@ import { Explain, VerifyPublicly } from '@/components/client';
 import { VerifyOnchain } from '@/components/verify-onchain';
 import { HSK_RPC, PUBLIC_MODE } from '@/lib/public';
 import { meta } from '@/lib/meta';
+import { AiSummary } from '@/components/ai-summary';
 import { Hash, OrderTags, SimulatedTag, VerdictBadge, flagsOf } from '@/components/ui';
 import { getInfo, getOrder, type Row } from '@/lib/api';
 import { GLOSSARY, NA, OUTCOMES, STATUSES, VERDICTS, amount, sharePct, time, txUrl } from '@/lib/format';
@@ -94,6 +95,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <dt>Not proven</dt><dd>{GLOSSARY[v?.verdict]!.notProven}</dd>
           </dl>
         )}
+        <AiSummary id={id} verdict={v?.verdict} />
         <OrderTags order={o} flags={flagsOf(v?.flags_json)} />
       </div>
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">

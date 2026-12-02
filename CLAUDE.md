@@ -42,6 +42,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `DL_DATA_DIR=data/lab HSP_MODE=mock pnpm lab`: backend of /lab; `pnpm lab:export`: replay file from the newest recorded run (`apps/dashboard/replays`, generated)
 - `pnpm measure`: `docs/COST_LATENCY.md`, the README cost block and `apps/dashboard/lib/measured.json` (How it works numbers) from chain receipts; never edit by hand
 - `pnpm report`: fills the README results and board blocks; never edit those blocks by hand
+- `pnpm explain:export [-- --run DIR]`: AI summaries (model from `ANTHROPIC_MODEL`) of a recorded run's frozen bundles to `apps/dashboard/lib/explanations.json`; read every text before committing. The public order pages show them as "AI summary · not the verdict"; the public site never calls a model and `/api/explain` stays closed
 - `pnpm serve [ledger|seller]`, `pnpm buy -- --key K "request"`: real HSP only
 
 ## Guardrails

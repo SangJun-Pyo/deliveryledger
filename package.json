@@ -27,6 +27,7 @@
     "deploy:board": "tsx scripts/deploy-registry.ts --board",
     "anchor:simulated": "tsx scripts/anchor-simulated.ts",
     "deploy:server": "tsx scripts/deploy.ts",
+    "explain:export": "tsx scripts/explain-export.ts",
     "demo:batch": "tsx scripts/run-batch.ts",
     "demo:hero": "tsx scripts/run-hero.ts",
     "demo:hero:mock": "tsx scripts/run-hero.ts --mock",

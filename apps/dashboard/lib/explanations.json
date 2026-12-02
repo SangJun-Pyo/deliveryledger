@@ -1,0 +1,47 @@
+{
+  "generatedAt": "2026-12-02T02:51:58.706Z",
+  "run": "2026-12-01T13-44-30-869Z",
+  "requested": "claude-haiku-5-5",
+  "cases": {
+    "mock-flow-bff5d164-c85f-448e-bd17-27297960987f": {
+      "name": "T1",
+      "verdict": "COMPLETED",
+      "evidenceHash": "0x29706d1a9691d537616d61faabbea6cd06e2253a6771ccbd9879268dd9c01156",
+      "simulated": true,
+      "model": "claude-haiku-5-5",
+      "text": "Case 0x5d27…60e7 is simulated, so this is a demo record, not a live transaction.\n\nThe verdict is COMPLETED under rule 4, rule version 3. It establishes that the buyer signed that the delivery matches, and that the delivery was posted on-chain by the deadline. It was posted at 13:44:46 against a 13:47:33 deadline, so it was not late.\n\nThe verdict does not establish that the data is good.\n\nThe buyer's signed receipt records what the buyer said. No decryption proof or key reveal is present; both are null.\n\nRAPID_OUTFLOW is context only. Passing funds on quickly is normal for a reseller and is not a concern here. Payment attribution is unavailable.\n\nNext step: record this as a simulated case and take no further action."
+    },
+    "mock-flow-e4478382-9d9c-4685-86e4-7e93e2c42f07": {
+      "name": "T2",
+      "verdict": "NOT_POSTED_BY_DEADLINE",
+      "evidenceHash": "0x29b5610b706418ca35841f9e53fd89871900874ecf1ae04d1d2990816b78a14f",
+      "simulated": true,
+      "model": "claude-haiku-5-5",
+      "text": "**Verdict: NOT_POSTED_BY_DEADLINE (rule 1, version 3).** The verdict establishes that no delivery was posted on the DeliveryBoard by the deadline (13:47:50 UTC), and that every block up to that deadline was read. It does not establish that nothing was sent off-chain.\n\n**Context:** This case is simulated and demo-induced, with a \"fail\" fault. The buyer's reporting was not turned off, and no false claim was made. No delivery, receipt, or reveal is recorded, and payment attribution is unavailable. The RAPID_OUTFLOW flag is context only. Passing funds on quickly is normal for a reseller and is not a concern here.\n\n**Suggested next step:** Treat this as a simulated demo record. If a real case is being reviewed, confirm separately whether any delivery was made off-chain."
+    },
+    "mock-flow-e822ca6b-6f3e-4a2b-bfc7-a920cd9039f0": {
+      "name": "T3",
+      "verdict": "POSTED_ONCHAIN",
+      "evidenceHash": "0x229aeb8fd382890917d5f0974e9a7aaeb6161f0d30b28772f8d3837e0bf98e3c",
+      "simulated": true,
+      "model": "claude-haiku-5-5",
+      "text": "The rule engine returned POSTED_ONCHAIN under rule 5 (version 3). The verdict establishes that a ciphertext was posted by the deadline. The commitment was recorded at 13:48:42Z and the delivery at 13:48:48Z, before the 13:51:38Z deadline, and the delivery was not late.\n\nThe verdict does not establish that the buyer read the ciphertext or that it opens. There is no decryption proof or key reveal, and no buyer receipt.\n\nThis case is simulated, and the demo turned the buyer's reporting off. The RAPID_OUTFLOW flag is context only. Passing funds on quickly is normal for a reseller and is not a concern here.\n\nSuggested next step: record this as a simulated, demo-induced result with buyer reporting off, and route it to operations review."
+    },
+    "mock-flow-fd402799-b0bf-4d07-aca2-05e6be6b3da4": {
+      "name": "T4",
+      "verdict": "COMMITTED_PAYLOAD_VERIFIED",
+      "evidenceHash": "0x6ee551c7c9ce1e998c52184dfc8fad2ccb2bab379d1086dd2245ff1797625d33",
+      "simulated": true,
+      "model": "claude-haiku-5-5",
+      "text": "**Verdict: COMMITTED_PAYLOAD_VERIFIED** (rule 2, version 3). The seller's reveal opened the posted ciphertext to a payload that matches the commitment made before payment and fits the order terms (SKU fx-quote:USD-KES, 60-second SLA). This establishes that the payload matches the commitment and the terms. It does not establish that the buyer agent read it, or that the data is good.\n\nThe buyer's signed receipt states NOT_DELIVERED. That is the buyer's statement, and the rules flag it as not supported by the payload (BUYER_CLAIM_NOT_SUPPORTED_BY_PAYLOAD).\n\nRAPID_OUTFLOW is context only. Passing funds on quickly is normal for a reseller and is not a concern here. This case is simulated and demo-induced: the buyer's claim was a demo false claim, and reporting was not turned off.\n\nSuggested next step: send the buyer's NOT_DELIVERED claim to the operations reviewer with this verdict, for review of the disputed delivery."
+    },
+    "mock-flow-e46d578b-d3f5-47e0-8ea9-1dcedb9b51f8": {
+      "name": "T5",
+      "verdict": "COMMITTED_PAYLOAD_MISMATCH",
+      "evidenceHash": "0xb5ed4caa226c7b99360ab62c1e6e00b3ba96da0bd6fa2d630d0320b29dab028f",
+      "simulated": true,
+      "model": "claude-haiku-5-5",
+      "text": "**Case 0x732f…fb5ec (simulated, demo-induced, fault: garbage)**\n\nThe verdict is COMMITTED_PAYLOAD_MISMATCH under rule 2 (v3). It establishes that the posted payload is not the committed payload, or does not fit the terms. The delivered payload hash does not match the commitment, and the payload fails schema validation. The buyer's signature is valid and the terms hash matches.\n\nThe verdict does not establish why the payload differs from the commitment. It also does not establish anything about intent. The buyer's signed receipt is the buyer's statement. The RAPID_OUTFLOW flag is context only and is not a finding. The order, payment, and transfers are simulated, and the demo was set to inject garbage data. Reporting was not turned off, and no false claim was made.\n\nSuggested next step: have the operations reviewer open a case review of this delivery from vendor-gamma and record the outcome."
+    }
+  }
+}

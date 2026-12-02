@@ -12,8 +12,9 @@ Every TODO is filled from real results. Do not submit a TODO, and remove any sen
 | One-liner | HSP settles the payment. DeliveryLedger shows what was posted, and lets anyone check it. |
 | DoraHacks build | https://dorahacks.io/build/52826 |
 | Git | https://github.com/SangJun-Pyo/deliveryledger |
-| Video | TODO |
-| Live demo | https://deliveryledger.markovgames.com/lab |
+| Video | https://youtu.be/MKOiqT0fBEk (variant B: HSP access pending, payments simulated, HSK Chain transactions real) |
+| Live demo | https://deliveryledger.markovgames.com (How it works) |
+| Lab | https://deliveryledger.markovgames.com/lab |
 | Proof | https://deliveryledger.markovgames.com/proof |
 | DeliveryBoard (HSK testnet, 133) | https://testnet-explorer.hskchain.net/address/0x8f502F99b032bd8d74b002AEE4c64FEcE307348B |
 | EvidenceRegistry (HSK testnet, 133) | https://testnet-explorer.hskchain.net/address/0xdbf8a80d6216707c4955696a1b40ad8e33950211 |

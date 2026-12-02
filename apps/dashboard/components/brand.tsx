@@ -4,7 +4,7 @@ import { useId } from 'react';
 export const GITHUB_URL = 'https://github.com/SangJun-Pyo/deliveryledger';
 export const DORAHACKS_URL = 'https://dorahacks.io/build/52826';
 /** Set when the video is published. */
-export const VIDEO_URL: string | null = null;
+export const VIDEO_URL: string | null = 'https://youtu.be/MKOiqT0fBEk';
 
 /** Same drawing as brand/mark.svg, in theme colors. */
 export function Mark({ className = 'size-9' }: { className?: string }) {

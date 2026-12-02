@@ -6,9 +6,9 @@ HSP settles the payment. DeliveryLedger shows what was posted, and lets anyone c
 
 HSK Chain Horizon Hackathon, Seoul. Track 2: Agent Payments & A2A Settlement (HSP). Team `FinVibe`. DoraHacks build: https://dorahacks.io/build/52826
 
-**[Live demo](https://deliveryledger.markovgames.com/lab)** (replays, or a live run with a simulated payment and real HSK testnet transactions) and **[Proof](https://deliveryledger.markovgames.com/proof)** (every line read from the chain).
+**[Live demo](https://deliveryledger.markovgames.com)** (How it works) · **[Lab](https://deliveryledger.markovgames.com/lab)** (replays, or a live run with a simulated payment and real HSK testnet transactions) · **[Proof](https://deliveryledger.markovgames.com/proof)** (every line read from the chain) · **[Video](https://youtu.be/MKOiqT0fBEk)**
 
-> **Status, 1 December 2026: payments are simulated, the delivery witness is real.** **No real HSP payment has been made yet**: our access to the HSP QA endpoint is waiting for IP allowlisting, so payments run against our own offline mock, are stored with `simulated = 1` and shown as `SIMULATED`. `EvidenceRegistry` and `DeliveryBoard` are deployed on HSK Chain testnet, and the `DeliveryBoard` transactions below are real. No case is anchored yet, because simulated cases never are.
+> **Status, 2 December 2026: payments are simulated, the delivery witness is real.** **No real HSP payment has been made yet**: our access to the HSP QA endpoint is waiting for IP allowlisting, so payments run against our own offline mock, are stored with `simulated = 1` and shown as `SIMULATED`. `EvidenceRegistry` and `DeliveryBoard` are deployed on HSK Chain testnet, and the `DeliveryBoard` transactions below are real. No case is anchored yet, because simulated cases never are.
 
 ## The problem
 

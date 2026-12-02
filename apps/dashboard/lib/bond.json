@@ -1,0 +1,32 @@
+{
+  "chainId": 133,
+  "token": "0x18d4E6B00164B0be5a564512350e3942f1EF9bE4",
+  "bond": "0xf91cf098FBed3BF22C4bb6cf02f3dd3d42AC5E7C",
+  "board": "0x8f502F99b032bd8d74b002AEE4c64FEcE307348B",
+  "grace": 30,
+  "deployTxs": {
+    "DLBond": "0xdcc4b0bc840a671cf85c2f5b50416e9051b14e4cfe5ee6e4ac8a2b1270c5c2a0",
+    "SellerBond": "0x8113f586260e89b2e02d036e41dc9dc092c5ce433a4c6a282397212c62adb6bc",
+    "mint": "0x55691f8af13728bcef59858a1b3f79ccb3e1aa8ae9f2e5606fe70a3997ccd704",
+    "approve": "0xacf1210d42c56efe0ae1832bd68ed7fef4060b027cf05b03e3b557b9aa15b036",
+    "deposit alpha": "0x5161aafa729a0671c1a594dfe001b440d170e65a699c4131359afbaa0c5ffc63",
+    "deposit beta": "0x4d9ad27665d1c0acedd9d94a19e87ad69956bf59c7800e4c90ab703777f43681",
+    "deposit gamma": "0xf7233c9f47bfb045196ba39ae3279b4f4835a5c17f30f27896be4aa5450e55ad"
+  },
+  "cases": [
+    {
+      "name": "T2",
+      "run": "2026-12-02T08-45-40-306Z",
+      "flowId": "mock-flow-60135d77-4101-402a-8631-9853c819fb17",
+      "orderId": "0xd8852c7f0cb78c5af176eca4ddf973652d6ca85fd7a5b6395ef4396334d92b8d",
+      "buyer": "0x629A1f14e4c6f3d8312167E2728B512175715Cec",
+      "seller": "0xD471E6105383Ea4059eCD44A624CD98631275FBD",
+      "amount": "1",
+      "simulatedPayment": true,
+      "paymentRef": "0x717d4fa14590624d894f2a35616e7e80f1b412c25b079c701d90e144bfcd326e",
+      "coverTx": "0x022a21a87646b006ddc4bc671d9ce65c879bac24419ba05420dd609b36ce8666",
+      "claimTx": "0xdb0c86563dda2767e5f1eaae155c39d0f75de2463a87cbf3c1b9ce12edf46c5f",
+      "claimedAt": "2026-12-02T08:49:50.000Z"
+    }
+  ]
+}

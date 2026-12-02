@@ -12,6 +12,7 @@ const abi = parseAbi([
   'event KeyRevealed(bytes32 indexed orderId, bytes32 ephemeralPrivKey)',
   'event DecryptionProof(bytes32 indexed orderId, bytes sharedPoint, bytes proof)',
   'event CaseAnchored(bytes32 indexed caseId, bytes32 evidenceHash, uint8 verdict, uint32 ruleVersion, string uri, uint256 ts)',
+  'event Claimed(bytes32 indexed orderId, address indexed buyer, uint256 amount)',
 ]);
 const client = createPublicClient({ transport: http(HSK_RPC, { batch: { batchSize: 50 }, timeout: 20_000, retryCount: 2 }) });
 const RANGE = 2000n;
@@ -20,7 +21,7 @@ const OVERLAP = 30n;
 export interface ProofTx { title: string; label: string; hash: string; block: string; time: string; from: string; ok: boolean }
 export interface ProofContract { name: string; address: string; code: boolean; deploy: ProofTx | null; note?: string; events?: number }
 export interface HspPayment { label: string; flowId: string; status: string; hash: string; ok: boolean | null }
-export interface Proof { readAt: string; head: string; current: ProofContract[]; superseded: ProofContract[]; commits: ProofTx[]; posts: ProofTx[]; openings: ProofTx[]; anchors: ProofTx[]; payments: HspPayment[]; paymentsError: boolean }
+export interface Proof { readAt: string; head: string; current: ProofContract[]; superseded: ProofContract[]; commits: ProofTx[]; posts: ProofTx[]; openings: ProofTx[]; anchors: ProofTx[]; claims: ProofTx[]; payments: HspPayment[]; paymentsError: boolean }
 
 // Logs of blocks that were already read are kept; every request continues from there and re-reads the newest ones.
 let logs = new Map<string, Log>();
@@ -56,9 +57,9 @@ async function labels(): Promise<Map<string, string>> {
 }
 
 async function load(): Promise<Proof> {
-  const all = [contracts.board, contracts.registry, ...contracts.superseded];
+  const all = [contracts.board, contracts.registry, contracts.bond, contracts.bondToken, ...contracts.superseded];
   const [head, currentInfo, oldInfo, names] = await Promise.all([
-    client.getBlockNumber({ cacheTime: 0 }), Promise.all([contract(contracts.board), contract(contracts.registry)]), Promise.all(contracts.superseded.map((c) => contract(c))), labels(),
+    client.getBlockNumber({ cacheTime: 0 }), Promise.all([contract(contracts.board), contract(contracts.registry), contract(contracts.bond), contract(contracts.bondToken)]), Promise.all(contracts.superseded.map((c) => contract(c))), labels(),
   ]);
   const deployed = [...currentInfo, ...oldInfo].flatMap((c) => (c.deploy ? [BigInt(c.deploy.block)] : []));
   if (!deployed.length) throw new Error('no deployment found');
@@ -78,18 +79,19 @@ async function load(): Promise<Proof> {
     const events = parseEventLogs({ abi, logs: [...logs.values()].filter((l) => at(l, address)), strict: true }).filter((e) => e.eventName === event).slice(-150).reverse();
     return Promise.all(events.map((e) => { const a = e.args as any; return txLine(e.transactionHash!, title(a), names.get(a.orderId ?? a.caseId) ?? 'unlabeled'); }));
   };
-  const [commits, posts, proofs, reveals, anchors] = await Promise.all([
+  const [commits, posts, proofs, reveals, anchors, claims] = await Promise.all([
     lines(contracts.board.address, 'Committed', () => 'Seller committed to the payload'),
     lines(contracts.board.address, 'Delivered', (a) => `Encrypted delivery posted${a.late ? ', late' : ''}`),
     lines(contracts.board.address, 'DecryptionProof', () => 'Buyer decryption proof'),
     lines(contracts.board.address, 'KeyRevealed', () => 'Seller revealed the delivery key'),
     lines(contracts.registry.address, 'CaseAnchored', (a) => `Evidence hash anchored (rule version ${a.ruleVersion})${simulated.has(String(a.caseId).toLowerCase()) ? ' · SIMULATED payment, real anchor' : ''}`),
+    lines(contracts.bond.address, 'Claimed', (a) => `Seller bond paid ${Number(a.amount) / 1e18} DLBOND (test token) to the buyer: nothing posted by the deadline`),
   ]);
   const { payments, failed } = await hspPayments();
   return {
     readAt: new Date().toISOString(), head: String(head), current: currentInfo,
     superseded: oldInfo.map((c, i) => ({ ...c, note: contracts.superseded[i]!.why, events: [...logs.values()].filter((l) => at(l, c.address)).length })),
-    commits, posts, openings: [...proofs, ...reveals].sort((a, b) => Number(b.block) - Number(a.block)), anchors, payments, paymentsError: failed,
+    commits, posts, openings: [...proofs, ...reveals].sort((a, b) => Number(b.block) - Number(a.block)), anchors, claims, payments, paymentsError: failed,
   };
 }
 

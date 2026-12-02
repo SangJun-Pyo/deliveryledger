@@ -1,5 +1,6 @@
 import { VerdictBadge } from '@/components/ui';
 import { GLOSSARY } from '@/lib/format';
+import { BOND_NOTE } from '@/lib/bond';
 
 type Node = { verdict: string } | { ask: string; yes: Node; no: Node };
 /** Same order as apps/ledger/src/rules-v3.ts. */
@@ -20,7 +21,11 @@ const TREE: Node = {
 function Branch({ node }: { node: Node }) {
   if ('verdict' in node) {
     const g = GLOSSARY[node.verdict];
-    return <div className="card p-4"><VerdictBadge verdict={node.verdict} large /><p className="mt-1">Proves: {g?.proven}</p><p className="text-muted">Does not prove: {g?.notProven}</p></div>;
+    return (
+      <div className="card p-4"><VerdictBadge verdict={node.verdict} large /><p className="mt-1">Proves: {g?.proven}</p><p className="text-muted">Does not prove: {g?.notProven}</p>
+        {node.verdict === 'NOT_POSTED_BY_DEADLINE' && <p className="mt-2 font-semibold">Money moves on this one alone: if a seller bond covers the order, the buyer can claim it. {BOND_NOTE}</p>}
+      </div>
+    );
   }
   return (
     <div>

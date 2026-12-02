@@ -41,6 +41,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `docker compose up -d --build`: public site (caddy, dashboard, lab). Real HSP: `docker compose --profile hsp up -d ledger seller`, `docker compose run --rm hero`; `docker compose stop lab` first (same operator wallet)
 - `DL_DATA_DIR=data/lab HSP_MODE=mock pnpm lab`: backend of /lab; `pnpm lab:export`: replay file from the newest recorded run (`apps/dashboard/replays`, generated)
 - `pnpm import:orders -- --from A.db --to B.db --hero hero.json [--go]`: copies recorded orders unchanged between ledgers (real run into the lab ledger for the public order pages)
+- `pnpm bond deploy | cover --run DIR --case T2 | claim --run DIR --case T2`: seller bond (B4) on HSK testnet; operator wallet, stop the lab first
 - `pnpm measure`: `docs/COST_LATENCY.md`, the README cost block and `apps/dashboard/lib/measured.json` (How it works numbers) from chain receipts; never edit by hand
 - `pnpm report`: fills the README results and board blocks; never edit those blocks by hand
 - `pnpm explain:export [-- --run DIR]`: AI summaries (model from `ANTHROPIC_MODEL`) of a recorded run's frozen bundles to `apps/dashboard/lib/explanations.json`; read every text before committing. The public order pages show them as "AI summary · not the verdict"; the public site never calls a model and `/api/explain` stays closed
@@ -85,7 +86,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - [x] 12/1: addendum C: /lab, /proof at `deliveryledger.markovgames.com` (PUBLIC_HOST), live T5 from the public page, variant B video
 - [x] 12/2: addendum D: How it works page with the step diagram (data from replays), decision tree, plain labels, tooltips; video beat `flow` (variant A only)
 - [x] 12/2 real T1 (`COMPLETED`) and T5 (`COMMITTED_PAYLOAD_MISMATCH`, buyer proof) on HSP QA from EC2, anchored; `lab:export -- --run data/ec2` (replay `ec2`), imported into the lab ledger for the public order pages (`pnpm import:orders`), `pnpm video -- --variant A`
-- [ ] B4: not started, waits for a real HSP payment
+- [x] 12/2 B4 reduced (NOT_POSTED_BY_DEADLINE only): `SellerBond` `0xf91cf098FBed3BF22C4bb6cf02f3dd3d42AC5E7C` + test token `DLBond` `0x18d4E6B00164B0be5a564512350e3942f1EF9bE4` on HSK testnet (`pnpm bond deploy|cover|claim`, `apps/dashboard/lib/bond.json`); T2 run `2026-12-02T08-45-40-306Z` (SIMULATED payment) covered and claimed. Operator attests the payment (`registerCoverage`); claims are decided by the contract from the board. Real HSP path untouched
 - [x] 12/1: T1-T5 with real board transactions, payments SIMULATED (README board block)
 - [x] `demo:batch --sim`: SIMULATED orders next to real ones use an in-memory board of their own; events never cross labels. With `HSP_MODE=mock` only `--mock` is allowed (no gas for batches)
 - [x] 12/1: server has the v3 code, new addresses (`HSP_MODE=mock`), both images built, 246 tests x3; no container running

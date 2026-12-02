@@ -20,6 +20,7 @@
     "lab": "tsx scripts/lab.ts",
     "lab:export": "tsx scripts/lab-export.ts",
     "import:orders": "tsx scripts/import-orders.ts",
+    "bond": "tsx scripts/bond.ts",
     "brand": "tsx scripts/brand.ts",
     "video": "tsx scripts/video.ts",
     "measure": "tsx scripts/measure.ts",

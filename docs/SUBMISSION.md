@@ -21,6 +21,7 @@ Every TODO is filled from real results. Do not submit a TODO, and remove any sen
 | Real HSP payments (Sepolia) | pay:once https://sepolia.etherscan.io/tx/0x7e3640e3e4c8efd75af08eb6de63d70893529a657bc9f1989fee1b87736373c3 · T1 https://sepolia.etherscan.io/tx/0x5c2170fcb6406f7a51198304bb48f02b6afb47ea569bd6bab48d8c5bdd34d171 · T5 https://sepolia.etherscan.io/tx/0x9a85ff40138735a8150765702bca35f139efbc2c963d9c9d2883e1fb7901eff5 |
 | Anchors (HSK testnet) | T1 https://testnet-explorer.hskchain.net/tx/0x2c7b0eb983549bd1f7a7c0f1e0ddd9d507e45edc42a5e3e3f1ca0c18acbae457 · T5 https://testnet-explorer.hskchain.net/tx/0xc03ba66151cceba7ae6b2ab745fd9b13e89f45f267763a62188db0fd9ad6943e |
 | T5 buyer proof (HSK testnet) | https://testnet-explorer.hskchain.net/tx/0xe0888f49e8a08002bdb1f212899b2da1370c4db9a839197b500ccc46e3cb83ba |
+| SellerBond (HSK testnet) | https://testnet-explorer.hskchain.net/address/0xf91cf098FBed3BF22C4bb6cf02f3dd3d42AC5E7C (test token DLBOND https://testnet-explorer.hskchain.net/address/0x18d4E6B00164B0be5a564512350e3942f1EF9bE4) |
 | All hero transactions | README (status table, results and board blocks) |
 
 ## Short description
@@ -45,7 +46,9 @@ An AI agent pays another agent through HSP. The payment settles. Did the service
 
 **Not claimed.** A receipt is the buyer's signed statement, not absolute truth. One exception is not an accusation; the outcome is human review. No AI decides verdicts. Data quality is not verified, and posting is not reading. Our proof code has not been audited. Anything not from real HSP is labeled SIMULATED.
 
-**Next.** Seller bond compensation for orders not posted by the deadline, escrow hook, independent sellers and buyers, countersigned receipts, AML case escalation.
+**Seller bond (demo).** For orders not posted by the deadline only: the SellerBond contract on HSK testnet pays the buyer from its own read of the DeliveryBoard, and anyone can trigger the claim. The operator attests that the payment happened, because it is on another chain. Bonds are a test token (DLBOND, no value), not a refund. Shown once on T2 (simulated payment, real board): claim https://testnet-explorer.hskchain.net/tx/0xdb0c86563dda2767e5f1eaae155c39d0f75de2463a87cbf3c1b9ce12edf46c5f
+
+**Next.** Bond compensation in a real token, escrow hook, independent sellers and buyers, countersigned receipts, AML case escalation.
 
 ## Tech stack
 

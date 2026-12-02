@@ -265,6 +265,17 @@ Rules run in this order ([`rules.ts`](apps/ledger/src/rules.ts), rule version 1)
 
 **Evidence.** After the deadline the case is frozen as a JSON bundle. Its hash is `keccak256(RFC 8785 JSON)`, and `EvidenceRegistry` stores that hash under `keccak256(flow_id)`. An anchor can be replaced only under a higher rule version. The dashboard recomputes the hash in your browser and compares it with the chain.
 
+## Seller bond compensation (addendum B4, not posted by the deadline only)
+
+HSP settles instantly. If nothing is posted by the deadline, the seller's bond pays compensation. If the posted content is disputed, anyone can check it against the pre-payment commitment.
+
+- [`SellerBond`](https://testnet-explorer.hskchain.net/address/0xf91cf098FBed3BF22C4bb6cf02f3dd3d42AC5E7C) holds seller bonds in [`DLBOND`](https://testnet-explorer.hskchain.net/address/0x18d4E6B00164B0be5a564512350e3942f1EF9bE4), a **test token with no value** minted by the operator for the demo. It is **not a refund** of the Sepolia USDC payment.
+- **Trust boundary.** The payment is on another chain, so the operator attests that it happened: `registerCoverage(orderId, amount, paymentRef)` reserves part of the seller's bond. Buyer, seller and deadline are read from the `DeliveryBoard` record, not from the operator.
+- **Nobody decides a claim by hand.** `claim(orderId)` can be sent by anyone. The contract pays the buyer only if its own read of the `DeliveryBoard` shows no post by `deliverBy + 30 s` (the ledger's grace) and that time has passed. `release(orderId)` frees the reservation once a post in time is on the board.
+- The same deadline as rule version 3 whenever the payment settles within the payment window, which the buyer agent enforces (settlement + SLA ≤ `deliverBy`).
+- Only this verdict moves money. Content disputes, key non-reveal and data quality are not compensated.
+- **Demo on 2 December:** T2 (seller fault switched on, **SIMULATED payment**, real board) [`commit`](https://testnet-explorer.hskchain.net/tx/0xaa146795f69af4e5b79dd5c72378b171caf20b10353a23c2ababeeb8a4fa030b), nothing posted, verdict `NOT_POSTED_BY_DEADLINE`; coverage [`registerCoverage`](https://testnet-explorer.hskchain.net/tx/0x022a21a87646b006ddc4bc671d9ce65c879bac24419ba05420dd609b36ce8666) (payment reference labeled SIMULATED), then [`claim`](https://testnet-explorer.hskchain.net/tx/0xdb0c86563dda2767e5f1eaae155c39d0f75de2463a87cbf3c1b9ce12edf46c5f) paid 1 DLBOND to the buyer `0x629A1f14e4c6f3d8312167E2728B512175715Cec`.
+
 ## Why not escrow?
 
 Per-call API purchases are instant-pay. Escrow adds latency, cost and the question of who validates. Even with escrow, *someone has to decide whether delivery happened*. The commitment, the posting, the buyer-signed receipt and the evidence bundle are the input to that decision. An escrow hook is on the roadmap.
@@ -274,7 +285,7 @@ Per-call API purchases are instant-pay. Escrow adds latency, cost and the questi
 - A Payment Mandate proves neither delivery nor the signer's real identity, and we do not claim it does.
 - Data quality is not verified: a committed but bad rate stays undecidable.
 - Posting is not reading. Nothing here shows that the buyer agent used the data, or that nothing was sent off-chain.
-- A seller can still post nothing. Anyone can re-check that; nothing is refunded.
+- A seller can still post nothing. Anyone can re-check that. Only an order covered by a seller bond pays compensation, in a test token on HSK testnet; the payment itself is not refunded, and the operator attests that the payment happened.
 - **Opening an order makes its data public.** Once the buyer publishes a decryption proof or the seller reveals the key, anyone can read that order's payload, forever. No rule forces a seller to reveal, and a buyer proof opens only that buyer's own purchase.
 - A buyer proof can be recorded once per order. A buyer that submits a wrong one can only hurt its own case.
 - The code for the decryption proof and for the proof of key knowledge was written by us and has not been audited externally.
@@ -334,7 +345,7 @@ The buyer can use Claude to turn a plain-language request into a structured one,
 
 ## Roadmap
 
-- Seller bond compensation for `NOT_POSTED_BY_DEADLINE`, checked by the contract itself
+- Seller bond compensation in a real token, and coverage registered without the operator (for example from an HSP settlement proof)
 - Export to the ERC-8004 Validation Registry
 - Escrow hook: release or hold on the recorded verdict
 - Independent sellers and buyers, with receipts countersigned by both sides

@@ -56,6 +56,7 @@ export default async function ProofPage() {
         <Section title="Encrypted deliveries" lines={p.posts} none="No seller has posted yet." />
         <Section title="Commitments, before payment" lines={p.commits} none="No seller has committed yet." />
         <Section title="Evidence anchors" lines={p.anchors} none="No evidence anchored yet." />
+        <Section title="Seller bond compensation" lines={p.claims} none="Paid only when nothing was posted by the deadline on an order covered by a bond." />
         <Section title="Contract deployments" lines={[...p.current, ...p.superseded].flatMap((c) => (c.deploy ? [c.deploy] : []))} none="No deployment receipt found." />
       </div>
       <div className="space-y-3">

@@ -8,6 +8,7 @@ import { Term } from '@/components/term';
 import { VerifyOnchain } from '@/components/verify-onchain';
 import type { PublicCase, Replay } from '@/lib/case';
 import { GLOSSARY, short, time } from '@/lib/format';
+import { BOND_NOTE, bondClaimOf } from '@/lib/bond';
 import type { VerifyInput } from '@/lib/verify';
 
 type Scenario = 'T1' | 'T2' | 'T5';
@@ -55,6 +56,8 @@ function stepsOf(c: PublicCase, scenario: Scenario, o: { explorer: string; rpcUr
       <p className="text-muted">Decided by fixed rules, not by AI. Receipts alone (<Term name="rule version">rule version 1</Term>) would say: {c.v1 === 'NON_DELIVERY_SUSPECTED' ? 'non-delivery suspected' : c.v1 === 'INSUFFICIENT_EVIDENCE' ? 'insufficient evidence' : c.v1 === 'COMPLETED' ? 'completed' : 'not decided yet'}.</p>
     </div>
   ) : none ? null : 'The rules decide when the records are complete.' });
+  const claim = final ? bondClaimOf(c.flowId) : undefined;
+  if (claim) steps.push({ key: 'bond', title: 'Seller bond compensation', tone: 'done', chip: 'paid by the contract', at: claim.claimedAt ?? null, body: <>{claim.amount} DLBOND to the buyer. {BOND_NOTE} <Tx hash={claim.claimTx!} explorer={o.explorer} /></> });
   return steps;
 }
 

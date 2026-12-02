@@ -6,6 +6,7 @@ import { VerifyOnchain } from '@/components/verify-onchain';
 import { HSK_RPC, PUBLIC_MODE } from '@/lib/public';
 import { meta } from '@/lib/meta';
 import { AiSummary } from '@/components/ai-summary';
+import { BOND_NOTE, bondClaimOf } from '@/lib/bond';
 import { Hash, OrderTags, SimulatedTag, VerdictBadge, flagsOf } from '@/components/ui';
 import { getInfo, getOrder, type Row } from '@/lib/api';
 import { GLOSSARY, NA, OUTCOMES, STATUSES, VERDICTS, amount, sharePct, time, txUrl } from '@/lib/format';
@@ -81,6 +82,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     steps.push({ at: e.at, who: 'Ledger', title: VERDICTS[e.payload.to]?.label ?? e.payload.to, body: <span className="text-muted">Rule {e.payload.rule}</span> });
   }
   for (const a of d.anchors) steps.push({ at: a.anchored_at, who: 'HSK Chain', title: `Evidence hash anchored (chain ${a.chain_id})${o.simulated ? ' · SIMULATED payment, real anchor' : ''}`, body: <Hash value={a.tx_hash} href={txUrl(info.explorers, a.chain_id, a.tx_hash)} /> });
+  const claim = bondClaimOf(id);
+  if (claim) steps.push({ at: claim.claimedAt ?? null, who: 'HSK Chain', title: `Seller bond compensation: ${claim.amount} DLBOND to the buyer`, body: <><span className="text-muted">{BOND_NOTE}</span> <Hash value={claim.claimTx!} href={txUrl(info.explorers, 133, claim.claimTx!)} /></> });
   steps.sort((a, b) => Date.parse(a.at ?? '') - Date.parse(b.at ?? ''));
 
   return (

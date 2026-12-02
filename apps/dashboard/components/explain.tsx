@@ -28,10 +28,11 @@ export function AfterVerdict() {
           <li>Answer a ticket with evidence instead of two logs: the order page shows each step with its HSK Chain transaction.</li>
           <li>Attach the case&apos;s evidence bundle to a dispute. It is public JSON that never changes once the case is closed, so anyone can recompute its hash.</li>
           <li>See sellers with repeated problems on <Link className="link" href="/sellers">Sellers</Link>. They are referred to review, never labelled.</li>
+          <li><b>Not posted by the deadline: claim the seller&apos;s bond.</b> The SellerBond contract pays the buyer from its own read of the DeliveryBoard, with no one deciding by hand. The operator only attests that the payment happened, since it is on another chain. Demo on HSK testnet with a test token (DLBOND), not a refund of the payment; content disputes are not compensated.</li>
         </ul>
         <h3 className="pt-2 text-lg font-bold">Not built yet</h3>
         <ul className="space-y-1.5">
-          <li><Next />A seller bond that pays the buyer back automatically when nothing is posted by the deadline.</li>
+          <li><Next />Bond compensation with a real token, and for content proven wrong.</li>
           <li><Next />Verdicts published to an ERC-8004 validation registry, so other agents can use them.</li>
         </ul>
       </div>

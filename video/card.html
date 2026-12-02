@@ -9,16 +9,21 @@
   #caption { font-size: 92px; line-height: 1.1; font-weight: 750; letter-spacing: -.025em; max-width: 1640px; text-wrap: balance; }
   #limit { font-size: 36px; color: #bcc8c1; margin-top: 30px; max-width: 1640px; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 36px; font-size: 33px; } dt { color: #bcc8c1; } dd { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 31px; }
+  #site { display: none; margin-top: 52px; width: fit-content; padding: 18px 40px 20px; border: 4px solid #6fcfb4; border-radius: 999px; background: #6fcfb41f; font-size: 58px; font-weight: 750; color: #6fcfb4; letter-spacing: -.01em; }
+  #site span { color: #eaf0ec; font-weight: 600; margin-right: 22px; }
+  dt.try, dd.try { color: #6fcfb4; font-weight: 750; font-size: 46px; font-family: inherit; padding-bottom: 14px; }
   #bottom { font-size: 37px; font-weight: 650; color: #fbb315; } dl { font-weight: 400; color: #eaf0ec; }
 </style>
-<body><div><img src="../brand/logo.svg"><div id="team">Team FinVibe · HSK Chain Horizon · Track 2: Agent Payments &amp; A2A Settlement (HSP)</div></div><div><div id="caption"></div><div id="limit"></div></div><div id="bottom"></div></body>
+<body><div><img src="../brand/logo.svg"><div id="team">Team FinVibe · HSK Chain Horizon · Track 2: Agent Payments &amp; A2A Settlement (HSP)</div></div><div><div id="caption"></div><div id="limit"></div><div id="site"></div></div><div id="bottom"></div></body>
 <script>
   window.card = (c) => {
     document.getElementById('caption').textContent = c.caption;
     document.getElementById('caption').style.fontSize = c.facts ? '76px' : '';
     document.getElementById('limit').textContent = c.limit || '';
+    const s = document.getElementById('site');
+    if (c.site && !c.facts) { const l = document.createElement('span'); l.textContent = 'Try it live'; s.replaceChildren(l, c.site); s.style.display = 'block'; }
     const b = document.getElementById('bottom');
-    if (c.facts) { const dl = document.createElement('dl'); for (const [k, v] of c.facts) { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd); } b.replaceChildren(dl); }
+    if (c.facts) { const dl = document.createElement('dl'); for (const [k, v] of c.facts) { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; if (k === 'Try it') dt.className = dd.className = 'try'; dl.append(dt, dd); } b.replaceChildren(dl); }
     else b.textContent = c.note || '';
   };
 </script>

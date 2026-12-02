@@ -223,8 +223,10 @@ async function main() {
       await cardPage.evaluate((x) => (window as any).card(x), c);
       await cardPage.screenshot({ path: join(work, file) });
     };
-    await card('title.png', { caption: timeline.title.caption, note: variant === 'B' ? 'HSP QA access pending: payments in this video are simulated. The HSK Chain records are real.' : '' });
-    await card('end.png', { caption: timeline.end.caption, limit: timeline.end.limit, facts: [['GitHub', 'github.com/SangJun-Pyo/deliveryledger'], ['DoraHacks', 'dorahacks.io/build/52826'], ['DeliveryBoard', run.board.address], ['EvidenceRegistry', contracts.registry.address]] });
+    // The live site, most prominent on both cards.
+    const site = process.env.PUBLIC_HOST || 'deliveryledger.markovgames.com';
+    await card('title.png', { caption: timeline.title.caption, site, note: variant === 'B' ? 'HSP QA access pending: payments in this video are simulated. The HSK Chain records are real.' : '' });
+    await card('end.png', { caption: timeline.end.caption, limit: timeline.end.limit, facts: [['Try it', site], ['GitHub', 'github.com/SangJun-Pyo/deliveryledger'], ['DoraHacks', 'dorahacks.io/build/52826'], ['DeliveryBoard', run.board.address], ['EvidenceRegistry', contracts.registry.address]] });
 
     const main = t1 - t0;
     const [ts, es] = [timeline.title.seconds, timeline.end.seconds];

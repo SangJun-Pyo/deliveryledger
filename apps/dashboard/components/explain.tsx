@@ -1,6 +1,10 @@
 import Link from 'next/link';
 import { SimulatedTag, Tag } from '@/components/ui';
-import measured from '@/lib/measured.json';
+import data from '@/lib/measured.json';
+
+type Median = { count: number; commit: number | null; settle: number | null; post: number | null; decrypt: number | null };
+/** Written by pnpm measure. */
+const measured = data as { generatedAt: string; run: string | null; orders: { name: string; simulated: boolean; txs: string[]; gas: string; feeHsk: string }[]; median: { simulated: Median | null; real: Median | null } };
 
 const SCENARIO: Record<string, string> = { T1: 'Normal', T2: 'Never posts', T3: 'No receipt from the buyer', T4: 'False complaint, seller reveals', T5: 'Wrong data, buyer proves' };
 const TX: Record<string, string> = { commit: 'commit', deliver: 'post', 'decryption proof': 'decryption proof', 'key reveal': 'key reveal', anchor: 'anchor' };

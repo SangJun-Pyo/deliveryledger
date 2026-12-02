@@ -49,7 +49,7 @@ Only now: `claude mcp add` (CLAUDE.md).
 L$ scp -i <key> -r <host>:deliveryledger/data/hsp-tools.json <host>:deliveryledger/data/chain-config.json <host>:deliveryledger/data/hsp-raw data/
 ```
 
-Compare the `create_order` input schema in `data/hsp-tools.json` with `buildCartMandate` in `packages/hsp/src/cart.ts` (PROVISIONAL: `method_data[].data` names, `amount.value` type, where terms may go). Use the network and token from `get_chain_config`. Change the code, not the checks: `payOrder` still refuses anything that differs from payee, token, chain, amount or cap. Update the spec where the live schema differs. Then
+Compare the `create_order` input schema in `data/hsp-tools.json` with `buildCartMandate` in `packages/hsp/src/cart.ts` (fitted 12/2; was provisional: `method_data[].data` names, `amount.value` type, where terms may go). Use the network and token from `get_chain_config`. Change the code, not the checks: `payOrder` still refuses anything that differs from payee, token, chain, amount or cap. Update the spec where the live schema differs. Then
 
 ```
 L$ pnpm test && git commit ... && pnpm deploy:server

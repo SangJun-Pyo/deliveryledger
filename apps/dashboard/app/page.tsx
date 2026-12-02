@@ -116,6 +116,8 @@ export default async function HowItWorks() {
         <ul className="list-disc space-y-1.5 pl-6">
           <li>Data quality is not verified. A committed but bad answer stays undecidable.</li>
           <li>Posting is not reading, and something could have been sent off-chain.</li>
+          <li>Opening an order makes its data public: once the buyer publishes a decryption proof or the seller reveals the key, anyone can read that order&apos;s answer, forever.</li>
+          <li>The contract records proofs and checks only who signed them. Whether a proof holds is checked off-chain, by anyone, for example in your browser.</li>
           <li>The proof code was written by us and has not been audited externally.</li>
         </ul>
         <StatusBanner real={realPayments()} />

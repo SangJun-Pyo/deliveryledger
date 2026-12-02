@@ -87,7 +87,16 @@ async function main() {
   });
   void GLOSSARY;
   // --all-beats also renders the beats of the other variant, to try them out.
-  const beats = timeline.beats.filter((b) => !b.only || b.only === variant || values['all-beats']).map((b) => ({ ...b, caption: fill(variant === 'B' ? b.captionB ?? b.caption : b.caption), chips: b.chips.map(fill) }));
+  // The panel footer names the payment of the case the beat shows, read from the replay (no scene says more than its case).
+  const SCENE: Record<string, string> = { ask: 'T1', commit: 'T1', pay: 'T1', post: 'T1', t2: 'T2', t5: 'T5', proof: 'T5', verify: 'T5', flow: 'T5' };
+  const foot = (id: string): string => {
+    const name = SCENE[id];
+    if (!name) return 'Read live from HSK Chain testnet.';
+    const c = run.cases[name] ?? replays.find((r) => r.cases[name])?.cases[name];
+    if (!c) throw new Error(`no case ${name}`);
+    return c.simulatedPayment ? 'SIMULATED payment' : 'Real HSP payment (HSP QA, Sepolia USDC)';
+  };
+  const beats = timeline.beats.filter((b) => !b.only || b.only === variant || values['all-beats']).map((b) => ({ ...b, caption: fill(variant === 'B' ? b.captionB ?? b.caption : b.caption), chips: b.chips.map(fill), foot: foot(b.id) }));
 
   const work = join(root, 'video', 'work');
   const out = join(root, 'video', 'out');
@@ -135,7 +144,7 @@ async function main() {
     await left.waitForLoadState('networkidle');
     const right = await browser.newPage({ viewport: { width: 768, height: 1080 }, colorScheme: 'dark' });
     await right.goto(`file://${join(root, 'video', 'panel.html').replaceAll('\\', '/')}`);
-    await right.evaluate(([n, f]) => (window as any).setup(n, f), [beats.length, variant === 'B' ? 'Payments simulated. DeliveryBoard transactions real, HSK testnet.' : 'HSP QA payments on testnet. DeliveryBoard on HSK testnet.'] as const);
+    await right.evaluate(([n, f]) => (window as any).setup(n, f), [beats.length, beats[0]!.foot] as const);
 
     /** Keeps the card that is being talked about in the middle; a tall one starts near the top. */
     const focus = () => left.evaluate(() => {

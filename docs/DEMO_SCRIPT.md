@@ -96,7 +96,7 @@ Payments are SIMULATED, board transactions are real. Keep every `SIMULATED` labe
 | C | Compare | T1 against T2; the group title reads "Money movement (SIMULATED)" |
 | D | Compare, "What the chain witness changes" | Hold |
 | E | **T5 order page** | The center shot above, with the `SIMULATED` tag and the sentence "The payment is SIMULATED. These board transactions are real, on HSK Chain testnet." in frame |
-| F | Title card | Name, team FinVibe, Track 2, build link, "Payments simulated: HSP QA access pending" |
+| F | Title card | Name, team FinVibe, Track 2, build link, "Payments simulated: HSP QA access pending" (variant B only; variant A: real HSP payments for T1 and T5) |
 | H | Explorer, HSK testnet | T5: commitment, delivery, decryption proof, in this order, with their times |
 
 | Time | Clip | Say |

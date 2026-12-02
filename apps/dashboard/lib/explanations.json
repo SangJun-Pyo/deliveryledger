@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-02T02:51:58.706Z",
-  "run": "2026-12-01T13-44-30-869Z",
+  "generatedAt": "2026-12-02T08:36:22.088Z",
+  "run": "ec2",
   "requested": "claude-haiku-5-5",
   "cases": {
     "mock-flow-bff5d164-c85f-448e-bd17-27297960987f": {
@@ -42,6 +42,15 @@
       "simulated": true,
       "model": "claude-haiku-5-5",
       "text": "**Case 0x732f…fb5ec (simulated, demo-induced, fault: garbage)**\n\nThe verdict is COMMITTED_PAYLOAD_MISMATCH under rule 2 (v3). It establishes that the posted payload is not the committed payload, or does not fit the terms. The delivered payload hash does not match the commitment, and the payload fails schema validation. The buyer's signature is valid and the terms hash matches.\n\nThe verdict does not establish why the payload differs from the commitment. It also does not establish anything about intent. The buyer's signed receipt is the buyer's statement. The RAPID_OUTFLOW flag is context only and is not a finding. The order, payment, and transfers are simulated, and the demo was set to inject garbage data. Reporting was not turned off, and no false claim was made.\n\nSuggested next step: have the operations reviewer open a case review of this delivery from vendor-gamma and record the outcome."
+    },
+    "b725933a-6724-4dd7-82f1-9d6316ed73ec": {
+      "name": "T5",
+      "verdict": "COMMITTED_PAYLOAD_MISMATCH",
+      "evidenceHash": "0x846ca3366fa75e38b5d846052afaad25d32600b94f1fd41b4644301c19ab19b1",
+      "simulated": false,
+      "model": "claude-haiku-5-5",
+      "text": "**Verdict:** COMMITTED_PAYLOAD_MISMATCH (rule 2, version 3).\n\n**What the verdict establishes:** The payload posted is not the committed payload, or does not fit the order terms. The rules checked the decryption proof: the payload hash (0xaff41c…fe41a02) does not match the commitment (0x77694d…c6a31b2), and schema validation failed. The terms hash matches the agreed terms.\n\n**What it does not establish:** The data does not show why the payload differs, and this verdict does not address intent. The buyer's signed receipt (INVALID_DELIVERY) is the buyer's statement, not a verified fact.\n\n**Case type:** This case is demo-induced. The injected fault is \"garbage,\" and it is not simulated. The buyer's reporting was not turned off. RAPID_OUTFLOW is context only and is not a concern here.\n\n**Next step:** Record this as a demo-induced COMMITTED_PAYLOAD_MISMATCH, and review the seller's delivered payload against the commitment.",
+      "run": "ec2"
     }
   }
 }

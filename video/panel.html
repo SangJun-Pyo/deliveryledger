@@ -55,6 +55,7 @@
     setTimeout(() => {
       $('caption').textContent = b.caption;
       $('caption').style.fontSize = b.caption.length > 85 ? '43px' : b.caption.length > 66 ? '50px' : '';
+      $('foot').textContent = b.foot ?? $('foot').textContent;
       $('chips').replaceChildren(...b.chips.map((c) => { const s = document.createElement('span'); s.textContent = c; if (c.startsWith('SIMULATED')) s.className = 'sim'; return s; }));
       $('fade').classList.remove('out');
     }, i === 0 ? 0 : 500);

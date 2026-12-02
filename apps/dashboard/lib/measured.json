@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T02:01:51.542Z",
+  "generatedAt": "2026-12-02T07:44:55.988Z",
   "run": "2026-12-01T13-44-30-869Z",
   "orders": [
     {
@@ -52,6 +52,29 @@
       ],
       "gas": "251489",
       "feeHsk": "0.000251782479756189"
+    },
+    {
+      "name": "T1 (real HSP)",
+      "simulated": false,
+      "txs": [
+        "commit",
+        "deliver",
+        "anchor"
+      ],
+      "gas": "269101",
+      "feeHsk": "0.000269444515976084"
+    },
+    {
+      "name": "T5 (real HSP)",
+      "simulated": false,
+      "txs": [
+        "commit",
+        "deliver",
+        "decryption proof",
+        "anchor"
+      ],
+      "gas": "324409",
+      "feeHsk": "0.000324853280168479"
     }
   ],
   "median": {
@@ -60,8 +83,16 @@
       "commit": 5.326,
       "settle": 1.47,
       "post": 4.383,
-      "decrypt": 1.279
+      "decrypt": 1.279,
+      "hsp": 0.0925
     },
-    "real": null
+    "real": {
+      "count": 2,
+      "commit": 3.1905,
+      "settle": 202.528,
+      "post": 7.1565,
+      "decrypt": 2.591,
+      "hsp": 172.875
+    }
   }
 }

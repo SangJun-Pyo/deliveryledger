@@ -40,6 +40,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `pnpm video -- --variant A|B [--base URL]`: `video/out/*.mp4` and `captions.srt` from a replay; A refuses simulated payments
 - `docker compose up -d --build`: public site (caddy, dashboard, lab). Real HSP: `docker compose --profile hsp up -d ledger seller`, `docker compose run --rm hero`; `docker compose stop lab` first (same operator wallet)
 - `DL_DATA_DIR=data/lab HSP_MODE=mock pnpm lab`: backend of /lab; `pnpm lab:export`: replay file from the newest recorded run (`apps/dashboard/replays`, generated)
+- `pnpm import:orders -- --from A.db --to B.db --hero hero.json [--go]`: copies recorded orders unchanged between ledgers (real run into the lab ledger for the public order pages)
 - `pnpm measure`: `docs/COST_LATENCY.md`, the README cost block and `apps/dashboard/lib/measured.json` (How it works numbers) from chain receipts; never edit by hand
 - `pnpm report`: fills the README results and board blocks; never edit those blocks by hand
 - `pnpm explain:export [-- --run DIR]`: AI summaries (model from `ANTHROPIC_MODEL`) of a recorded run's frozen bundles to `apps/dashboard/lib/explanations.json`; read every text before committing. The public order pages show them as "AI summary · not the verdict"; the public site never calls a model and `/api/explain` stays closed
@@ -73,7 +74,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - The seller delivers when it sees the settlement itself, never because the buyer asks. It reveals only voluntarily while the ledger records a dispute.
 - Board rows carry their own `simulated` label: a SIMULATED payment can have a real board transaction.
 - Simulated cases are frozen but never anchored. A receipt with a bad signature counts as no receipt.
-  - **One exception (decided 12/2):** if HSP is not approved by 12/3 10:00 KST, the SIMULATED hero cases T1-T5 of the recorded run are anchored with `pnpm anchor:simulated -- --go`, only on the human's order at that time. The automatic anchorer never does it. Bundles keep `simulated: true`, the uri is the bundle on GitHub at a fixed commit, and pages say "SIMULATED payment, real anchor". Dry run 12/2: 5 anchors, about 0.00038 HSK.
+  - **One exception (decided 12/2, no longer needed: HSP was approved 12/2 and real T1/T5 are anchored; do not run `anchor:simulated --go`):** if HSP is not approved by 12/3 10:00 KST, the SIMULATED hero cases T1-T5 of the recorded run are anchored with `pnpm anchor:simulated -- --go`, only on the human's order at that time. The automatic anchorer never does it. Bundles keep `simulated: true`, the uri is the bundle on GitHub at a fixed commit, and pages say "SIMULATED payment, real anchor". Dry run 12/2: 5 anchors, about 0.00038 HSK.
 - Received amount comes from the settlement tx logs (`payments.received_raw`). Anchors are keyed by case and chain, so hero cases can be re-anchored on mainnet.
 - non_delivery_rate = non-delivery / (completed + non-delivery + insufficient).
 
@@ -83,7 +84,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - [x] 12/1: T1-T5 v3 on the new board, real board transactions, payments SIMULATED; T5 re-verified from chain logs
 - [x] 12/1: addendum C: /lab, /proof at `deliveryledger.markovgames.com` (PUBLIC_HOST), live T5 from the public page, variant B video
 - [x] 12/2: addendum D: How it works page with the step diagram (data from replays), decision tree, plain labels, tooltips; video beat `flow` (variant A only)
-- [ ] After real T1/T5: `pnpm lab:export -- --run <dir>`, redeploy, `pnpm video -- --variant A`
+- [x] 12/2 real T1 (`COMPLETED`) and T5 (`COMMITTED_PAYLOAD_MISMATCH`, buyer proof) on HSP QA from EC2, anchored; `lab:export -- --run data/ec2` (replay `ec2`), imported into the lab ledger for the public order pages (`pnpm import:orders`), `pnpm video -- --variant A`
 - [ ] B4: not started, waits for a real HSP payment
 - [x] 12/1: T1-T5 with real board transactions, payments SIMULATED (README board block)
 - [x] `demo:batch --sim`: SIMULATED orders next to real ones use an in-memory board of their own; events never cross labels. With `HSP_MODE=mock` only `--mock` is allowed (no gas for batches)
@@ -91,18 +92,19 @@ Prefix with `corepack` if pnpm is not on PATH.
 
 ### M3
 - [x] README, `docs/DEMO_SCRIPT.md`, `docs/SUBMISSION.md`, `pnpm report`; README steps verified in a fresh clone (mock only)
-- [ ] `pnpm report` after the real hero run, video, DoraHacks submission
+- [x] 12/2 `pnpm report` and `pnpm measure` from the real run (local `data/ledger.db`, `data/hero.json` = copies of `data/ec2/`)
+- [ ] Upload video A, DoraHacks submission (human)
 - [x] Organizer contacts removed from history (original SPEC in ignored `data/SPEC.original.md`); commits use the GitHub noreply address
 
 ### M2
 - [x] Rules with tests, dashboard, contract tests, batch, compose file; 12/1: both images build on EC2 (Linux), 142 tests and the mock hero pass inside, dashboard pages checked on simulated data
-- [ ] First anchor (needs a real HSP case; simulated cases are never anchored). PUBLIC_URL stays empty (decided 12/1)
+- [x] 12/2 first anchors: real T1 and T5. PUBLIC_URL stays empty (decided 12/1)
 - [x] Dashboard buttons click-tested with Playwright (`pnpm e2e`)
-- [ ] Deploy to the EC2 server, rerun hero from its IP
+- [x] Deploy to the EC2 server, hero from its IP (12/2)
 
 ### M1
 - [x] Seller, buyer, ledger, `demo:hero`; verified with the mock only (12/1: full timings, all rows `simulated`)
-- [ ] `pnpm demo:hero` on real HSP: payment tx hashes, transfers, attempts, receipts (T3 without)
+- [x] 12/2 real hero T1 and T5 (payment tx, transfers, receipts, board, anchors); T2 to T4 not run on real HSP
 
 ### M0
 - [x] Scaffold, shared env/zod, HspClient (mcp + mock), scripts

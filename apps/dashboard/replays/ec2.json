@@ -1,0 +1,157 @@
+{
+ "run": "ec2",
+ "recordedAt": "2026-12-02T07:13:29.881Z",
+ "board": {
+  "address": "0x8f502F99b032bd8d74b002AEE4c64FEcE307348B",
+  "chainId": 133
+ },
+ "cases": {
+  "T1": {
+   "flowId": "0a74f8d8-1f6f-4bfe-bc9e-4aad05e64df0",
+   "sellerId": "vendor-alpha",
+   "createdAt": "2026-12-02T07:13:29.881Z",
+   "simulatedPayment": false,
+   "induced": {
+    "fault": null,
+    "reportingOff": false,
+    "falseClaim": false
+   },
+   "terms": {
+    "sku": "fx-quote:USD-KES",
+    "priceUsd": 1,
+    "slaSeconds": 60,
+    "requestHash": "0x642e2de91b840e640b330388dd34acc3dc48e0d861e45e08c601d31dd6258574",
+    "sellerId": "vendor-alpha",
+    "buyer": "0x629A1f14e4c6f3d8312167E2728B512175715Cec",
+    "buyerPubKey": "0x048128f7d986024d9161edc478cbdb1a66098802607bd4403deaa3b2b4ae76bc33647a9811763d7234189a4c5c44ca4ae52d349659f7e3f9397d464e10aa2e2b22",
+    "commitment": "0x1e7810ef4b7ed4848631b17ea1862cc6d693d82c35c720e6e906207554314c5d",
+    "deliverBy": 1796195968
+   },
+   "termsHash": "0x4d3043e69bbffc9e8b17d0eb949cc9f6291fb5b4c1772e1126b35ae6e2c6ac8a",
+   "payment": {
+    "status": "payment-safe",
+    "txHash": "0x5c2170fcb6406f7a51198304bb48f02b6afb47ea569bd6bab48d8c5bdd34d171",
+    "settledAt": "2026-12-02T07:16:51.807Z",
+    "attributionVerified": true
+   },
+   "board": {
+    "simulated": false,
+    "commit": {
+     "tx": "0x536ee299d26dc3ea3830c9b0b72eac7cd8bbc964e3f5e10ac8561d9ddd747911",
+     "at": "2026-12-02T07:13:32.000Z"
+    },
+    "delivery": {
+     "tx": "0x22d16b85253ff34281d1240cd5a4a4c6f73b5db20516429b9ec4f14fb462466b",
+     "at": "2026-12-02T07:16:54.000Z",
+     "late": false,
+     "ciphertextHash": "0xa048471a74ebe3c0da1d0b540c32416f1443994f4f0a6f512c3ab4941ae51d18"
+    },
+    "proof": null,
+    "reveal": null
+   },
+   "buyerCheck": {
+    "at": "2026-12-02T07:16:57.885Z",
+    "commitmentMatched": true,
+    "reasons": []
+   },
+   "receipt": {
+    "outcome": "DELIVERED",
+    "signedAt": "2026-12-02T07:16:57.895Z",
+    "signatureValid": true
+   },
+   "verdict": {
+    "verdict": "COMPLETED",
+    "rule": "4: posted, and the buyer signed that it matches the commitment",
+    "flags": [
+     "RAPID_OUTFLOW"
+    ],
+    "ruleVersion": 3,
+    "at": "2026-12-02T07:17:34.364Z"
+   },
+   "v1": "COMPLETED",
+   "anchors": [
+    {
+     "chainId": 133,
+     "tx": "0x2c7b0eb983549bd1f7a7c0f1e0ddd9d507e45edc42a5e3e3f1ca0c18acbae457"
+    }
+   ]
+  },
+  "T5": {
+   "flowId": "b725933a-6724-4dd7-82f1-9d6316ed73ec",
+   "sellerId": "vendor-gamma",
+   "createdAt": "2026-12-02T07:23:26.901Z",
+   "simulatedPayment": false,
+   "induced": {
+    "fault": "garbage",
+    "reportingOff": false,
+    "falseClaim": false
+   },
+   "terms": {
+    "sku": "fx-quote:USD-KES",
+    "priceUsd": 1,
+    "slaSeconds": 60,
+    "requestHash": "0x642e2de91b840e640b330388dd34acc3dc48e0d861e45e08c601d31dd6258574",
+    "sellerId": "vendor-gamma",
+    "buyer": "0x629A1f14e4c6f3d8312167E2728B512175715Cec",
+    "buyerPubKey": "0x048128f7d986024d9161edc478cbdb1a66098802607bd4403deaa3b2b4ae76bc33647a9811763d7234189a4c5c44ca4ae52d349659f7e3f9397d464e10aa2e2b22",
+    "commitment": "0x77694d21e9f0ed3443ba7e75d99416166b48f89dccf1c7466ca6a1242c6a31b2",
+    "deliverBy": 1796196566
+   },
+   "termsHash": "0xc810761b323042061e6842163a21c8cf9a8597759e7cb4b6d92dc8accc679e0e",
+   "payment": {
+    "status": "payment-safe",
+    "txHash": "0x9a85ff40138735a8150765702bca35f139efbc2c963d9c9d2883e1fb7901eff5",
+    "settledAt": "2026-12-02T07:26:56.412Z",
+    "attributionVerified": true
+   },
+   "board": {
+    "simulated": false,
+    "commit": {
+     "tx": "0x1e74fa41f54811f238338cfba2abc38bc03886a4d2e17234c2eb8a58038c1964",
+     "at": "2026-12-02T07:23:30.000Z"
+    },
+    "delivery": {
+     "tx": "0x76ff46fddd9c329190646bd915c1b01b196f01ea462f1ac5af5796d25135c020",
+     "at": "2026-12-02T07:27:06.000Z",
+     "late": false,
+     "ciphertextHash": "0x75deb4ff33efc5536a9c6b901ed3f8f2434fe96beedd6a3b958b8bf7424e7d47"
+    },
+    "proof": {
+     "tx": "0xe0888f49e8a08002bdb1f212899b2da1370c4db9a839197b500ccc46e3cb83ba",
+     "at": "2026-12-02T07:27:12.000Z",
+     "valid": true
+    },
+    "reveal": null
+   },
+   "buyerCheck": {
+    "at": "2026-12-02T07:27:09.829Z",
+    "commitmentMatched": false,
+    "reasons": [
+     "payload hash is not the committed one",
+     "malformed: from, to, amount, sku, sellerId, requestHash, rate, recipientGets, quotedAt, validUntil, source"
+    ]
+   },
+   "receipt": {
+    "outcome": "INVALID_DELIVERY",
+    "signedAt": "2026-12-02T07:27:22.501Z",
+    "signatureValid": true
+   },
+   "verdict": {
+    "verdict": "COMMITTED_PAYLOAD_MISMATCH",
+    "rule": "2: opened by buyer proof; the payload does not match the commitment or the terms",
+    "flags": [
+     "RAPID_OUTFLOW"
+    ],
+    "ruleVersion": 3,
+    "at": "2026-12-02T07:28:04.104Z"
+   },
+   "v1": "NON_DELIVERY_SUSPECTED",
+   "anchors": [
+    {
+     "chainId": 133,
+     "tx": "0xc03ba66151cceba7ae6b2ab745fd9b13e89f45f267763a62188db0fd9ad6943e"
+    }
+   ]
+  }
+ }
+}

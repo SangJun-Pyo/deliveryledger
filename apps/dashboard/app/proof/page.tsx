@@ -69,7 +69,7 @@ export default async function ProofPage() {
             </li>
           ))}</ol>
         ) : p.paymentsError ? <p className="card px-5 py-3 text-muted">The payment records could not be read just now.</p>
-          : <p className="card px-5 py-3 text-muted">No real HSP payment yet: access pending. Payments marked <SimulatedTag on /> are not listed here.</p>}
+          : <p className="card px-5 py-3 text-muted">No real HSP payment recorded. Payments marked <SimulatedTag on /> are not listed here.</p>}
       </div>
       <div className="space-y-3">
         <h2 className="text-xl font-bold tracking-tight">Superseded contracts</h2>

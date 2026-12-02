@@ -95,6 +95,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <dt>Not proven</dt><dd>{GLOSSARY[v?.verdict]!.notProven}</dd>
           </dl>
         )}
+        {!o.simulated && p.tx_hash && <p className="font-semibold">Real HSP payment (HSP QA, Sepolia USDC): HSP {p.status ?? NA} (last HSP response), transfer confirmed on Sepolia <Hash value={p.tx_hash} href={payTx} /></p>}
+        {d.v1 && v && d.v1.verdict !== v.verdict && <p>Rule version 1, without the chain witness, would have said <b>{VERDICTS[d.v1.verdict]?.label ?? d.v1.verdict}</b> <span className="mono text-muted">({d.v1.verdict})</span>.</p>}
         <AiSummary id={id} verdict={v?.verdict} />
         <OrderTags order={o} flags={flagsOf(v?.flags_json)} />
       </div>

@@ -22,6 +22,8 @@ type Tone = 'done' | 'wait' | 'bad' | 'none';
 interface Step { key: string; title: string; tone: Tone; chip: string; at: string | null; body: ReactNode }
 
 const TONE: Record<Tone, string> = { done: 'bg-good text-white', wait: 'bg-neutral text-white', bad: 'bg-critical text-white', none: 'bg-warning text-black' };
+/** Real HSP payments in the recorded runs were on Ethereum Sepolia (get_chain_config, 12/2). */
+const SEPOLIA = 'https://sepolia.etherscan.io';
 const Tx = ({ hash, explorer }: { hash: string | null; explorer: string }) => (hash ? <a className="link mono" href={`${explorer}/tx/${hash}`} target="_blank" rel="noreferrer">{short(hash, 10, 6)}</a> : null);
 
 function stepsOf(c: PublicCase, scenario: Scenario, o: { explorer: string; rpcUrl: string; board: string; finished: boolean }): Step[] {
@@ -34,8 +36,8 @@ function stepsOf(c: PublicCase, scenario: Scenario, o: { explorer: string; rpcUr
     { key: 'terms', title: 'Terms', tone: 'done', chip: 'agreed', at: c.createdAt, body: <>Seller <strong>{c.sellerId}</strong> offers {c.terms.sku} for {c.terms.priceUsd.toFixed(2)} USD.{c.induced.fault && <> <span className="text-muted">Seller fault switched on for the demo: {c.induced.fault}.</span></>}</> },
     { key: 'commit', title: 'Commitment on HSK Chain (before payment)', tone: b.commit ? 'done' : 'wait', chip: b.commit ? 'on chain' : 'waiting', at: b.commit?.at ?? null, body: b.commit ? <>The seller fixed its exact answer as a <Term name="hash" />{before !== null && before >= 0 ? `, ${before} s before the payment settled` : ''}. <Tx hash={b.commit.tx} explorer={o.explorer} /></> : 'The seller is committing to its answer.' },
     { key: 'pay', title: 'Payment via HSP', tone: settled ? (c.simulatedPayment ? 'none' : 'done') : 'wait', chip: settled ? (c.simulatedPayment ? 'simulated' : p.status!) : 'waiting', at: p.settledAt, body: c.simulatedPayment
-      ? <><SimulatedTag on /> No HSP payment was made and no token moved. HSP QA access is pending; the records on HSK Chain are real.</>
-      : <>flow_id <span className="mono">{c.flowId}</span>, {p.status}, attribution verified: {p.attributionVerified === null ? 'unavailable' : p.attributionVerified ? 'yes' : 'no'}. <span className="mono">{p.txHash ?? 'transaction unavailable'}</span></> },
+      ? <><SimulatedTag on /> This payment is SIMULATED: no HSP payment was made and no token moved. The records on HSK Chain are real.</>
+      : <><strong>Real HSP payment (HSP QA, Sepolia USDC).</strong> HSP {p.status} (last HSP response), attribution verified: {p.attributionVerified === null ? 'unavailable' : p.attributionVerified ? 'yes' : 'no'}. Transfer confirmed on Sepolia: {p.txHash ? <a className="link mono" href={`${SEPOLIA}/tx/${p.txHash}`} target="_blank" rel="noreferrer">{short(p.txHash, 10, 6)}</a> : 'transaction unavailable'}. <span className="text-muted">flow_id <span className="mono">{c.flowId}</span></span></> },
     { key: 'post', title: 'Encrypted post on HSK Chain', tone: b.delivery ? 'done' : none ? 'bad' : 'wait', chip: b.delivery ? (b.delivery.late ? 'posted late' : 'posted') : none ? 'none by the deadline' : 'waiting', at: b.delivery?.at ?? null, body: b.delivery ? <>Readable by the buyer only. <Tx hash={b.delivery.tx} explorer={o.explorer} /></> : none ? 'Every block up to the deadline was read. Nothing was posted.' : 'Waiting for the seller to post. The deadline has not passed.' },
   ];
   if (b.delivery || !none) steps.push({ key: 'check', title: 'Buyer check', tone: c.buyerCheck ? (c.buyerCheck.reasons.length ? 'bad' : 'done') : 'wait', chip: c.buyerCheck ? (c.buyerCheck.reasons.length ? 'does not match' : 'matches') : 'waiting', at: c.buyerCheck?.at ?? null, body: c.buyerCheck ? (c.buyerCheck.reasons.length ? 'The buyer decrypted it: this is not what the seller committed to.' : 'The buyer decrypted it: it is what the seller committed to.') : 'The buyer will decrypt the post and compare it with the commitment.' });

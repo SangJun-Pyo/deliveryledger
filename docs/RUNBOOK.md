@@ -91,6 +91,22 @@ L$ git commit ... && pnpm deploy:server
 L$ pnpm video -- --variant A
 ```
 
+Done on 12/2 (EC2): pay:once, T1, T5 all `payment-safe` with attribution verified; records copied to the local `data/ec2/` (ignored by git). The hero overwrites `data/hero.json` per run: with `--only T5` it names T5 only, so the local copy names T1 and T5 again (the server original is `hero.server.json`).
+
+**After a real run**
+
+- Put the server `.env` back on mock: `L$ pnpm env:push -- --go --mode mock`, then `S$ sudo docker compose up -d --force-recreate lab`. Stop `ledger` and `seller` (`--profile hsp stop`).
+- **Later `query_payment` can fail.** On 12/2, `query_payment` answered `gateway code 30001: payment invalid` for pay:once and T1 about 24 minutes after each had reached payment-safe, while T5 at 14 minutes still answered payment-safe. The transfers stay confirmed on Sepolia. Do not retry in a loop; record the last answer (`pnpm measure` lists it in `docs/COST_LATENCY.md`) and describe the payment as "HSP payment-safe (last HSP response) + transfer confirmed on Sepolia", never as finalized.
+- **Public order pages** read the lab's ledger. Copy the real orders into it, unchanged:
+
+```
+S$ sudo docker compose stop lab
+S$ sudo docker compose run --rm --no-deps hero node_modules/.bin/tsx scripts/import-orders.ts --from data/ledger.db --to data/lab/ledger.db --hero data/hero.json        # lists
+S$ ... same with --go
+S$ sudo cp -n data/evidence/<caseId>.json data/lab/evidence/          # the frozen bundles of those cases
+S$ sudo docker compose start lab
+```
+
 ## Anchoring SIMULATED cases (exception decided 12/2)
 
 Only if HSP is still not approved at 12/3 10:00 KST, and only when the human gives the order.

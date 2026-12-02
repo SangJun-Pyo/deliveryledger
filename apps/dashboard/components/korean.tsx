@@ -17,7 +17,9 @@ export function KoreanSummary({ real }: { real: boolean }) {
         <ol className="list-decimal space-y-1.5 pl-6">{STEPS.map(([t, d]) => <li key={t}><b>{t}</b>: {d}</li>)}</ol>
         <p>판정은 AI가 아니라 고정된 규칙이 내리고, 판정 이름에는 확인된 사실만 담습니다(예: 기한 내 미게시, 약속 불일치).</p>
         <p><b>증명하지 않는 것</b>: 데이터의 품질, 구매자가 실제로 읽었는지, 체인 밖 전달 여부. 증명 코드는 외부 감사를 받지 않았습니다.</p>
-        {!real && <p><b>현재 상태</b>: HSP QA 접속 허용을 기다리고 있어 결제는 모의(SIMULATED)이고, HSK Chain 기록은 모두 실제입니다.</p>}
+        {real
+          ? <p><b>현재 상태</b>: T1(정상)과 T5(약속과 다른 데이터)는 HSP QA에서 Sepolia USDC로 실제 결제했습니다. T2~T4 재생과 Lab의 실시간 실행은 모의(SIMULATED) 결제이고, HSK Chain 기록은 모두 실제입니다.</p>
+          : <p><b>현재 상태</b>: 결제는 모의(SIMULATED)이고, HSK Chain 기록은 모두 실제입니다.</p>}
       </div>
     </details>
   );

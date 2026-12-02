@@ -48,7 +48,7 @@ async function main() {
           txs.push({ order: name, type, hash, ...feeOf(r) });
         }
         if (!txs.length) continue;
-        out.push({ name, simulated: o.simulated === 1, txs, latency: latencyOf({ createdAt: o.created_at, committedAt: eventAt('ledger', 'BOARD_COMMITTED'), settledAt: o.settled_at, postedAt: eventAt('ledger', 'BOARD_DELIVERED'), readAt: eventAt('buyer', 'BOARD_DELIVERY_READ') }) });
+        out.push({ name, simulated: o.simulated === 1, txs, latency: latencyOf({ createdAt: o.created_at, committedAt: eventAt('ledger', 'BOARD_COMMITTED'), settledAt: o.settled_at, postedAt: eventAt('ledger', 'BOARD_DELIVERED'), readAt: eventAt('buyer', 'BOARD_DELIVERY_READ'), submittedAt: eventAt('buyer', 'PAYMENT_SUBMITTED') }) });
       }
       return out;
     } finally {
@@ -60,7 +60,10 @@ async function main() {
   const run = values.board ?? (existsSync(boards) ? readdirSync(boards).sort().reverse().map((d) => join(boards, d)).find((d) => existsSync(join(d, 'hero.json'))) : undefined);
   const items = run ? await read(join(run, 'ledger.db'), JSON.parse(readFileSync(join(run, 'hero.json'), 'utf8'))) : [];
   const realDb = join(root, 'data', 'ledger.db');
-  if (existsSync(realDb)) items.push(...(await read(realDb, null)));
+  // data/hero.json names the real orders (T1, T5); without it they are listed by id.
+  const realHero = join(root, 'data', 'hero.json');
+  const REAL = ' (real HSP)';
+  if (existsSync(realDb)) items.push(...(await read(realDb, existsSync(realHero) ? JSON.parse(readFileSync(realHero, 'utf8')) : null)).map((i) => ({ ...i, name: `${i.name}${REAL}`, txs: i.txs.map((x) => ({ ...x, order: `${x.order}${REAL}` })) })));
   if (!items.length) throw new Error('no recorded board transactions to measure');
 
   const hsk = (wei: bigint) => formatEther(wei);
@@ -74,27 +77,61 @@ async function main() {
     return `| ${t} | ${of.length} | ${Math.round(median(gas)!)} (${Math.min(...gas)} to ${Math.max(...gas)}) | ${hsk(total / BigInt(of.length))} |`;
   });
   const orderRows = items.map((i) => `| ${i.name} | ${i.txs.map((x) => x.type).join(', ')} | ${i.txs.reduce((s, x) => s + x.gas, 0n)} | ${hsk(i.txs.reduce((s, x) => s + x.wei, 0n))} |`);
-  const latRow = (name: string, l: Latency, simulated: boolean) => `| ${name} | ${sec(l.commit)} | ${simulated ? sec(l.settle) : 'n/a'} | ${simulated ? 'TODO' : sec(l.settle)} | ${sec(l.post)} | ${sec(l.decrypt)} |`;
+  const latRow = (name: string, l: Latency, simulated: boolean) => `| ${name} | ${sec(l.commit)} | ${simulated ? sec(l.settle) : 'n/a'} | ${simulated ? 'n/a' : sec(l.settle)} | ${simulated ? 'n/a' : sec(l.hsp)} | ${sec(l.post)} | ${sec(l.decrypt)} |`;
   const groups: [string, boolean][] = [['median, SIMULATED payments', true], ['median, real HSP', false]];
   const medians = groups.flatMap(([label, s]) => {
     const of = items.filter((i) => i.simulated === s).map((i) => i.latency);
-    return of.length ? [latRow(`**${label} (${of.length})**`, { commit: median(of.map((l) => l.commit)), settle: median(of.map((l) => l.settle)), post: median(of.map((l) => l.post)), decrypt: median(of.map((l) => l.decrypt)) }, s)] : [];
+    return of.length ? [latRow(`**${label} (${of.length})**`, { commit: median(of.map((l) => l.commit)), settle: median(of.map((l) => l.settle)), post: median(of.map((l) => l.post)), decrypt: median(of.map((l) => l.decrypt)), hsp: median(of.map((l) => l.hsp)) }, s)] : [];
   });
-  const latHead = ['| Order | Commit confirmed (before payment) | Settlement observed: SIMULATED | Settlement observed: real HSP | Post confirmed | Buyer able to decrypt |', '|---|---|---|---|---|---|'];
+  const latHead = ['| Order | Commit confirmed (before payment) | Settlement observed: SIMULATED | Settlement observed: real HSP | of which HSP: submitted to payment-safe | Post confirmed | Buyer able to decrypt |', '|---|---|---|---|---|---|---|'];
   const gas = ['| Transaction (HSK testnet) | Count | Gas, median (range) | Average fee, HSK |', '|---|---|---|---|', ...gasRows].join('\n');
-  const note = 'Fees are gas used times the effective gas price plus the L1 data fee, from transaction receipts. Segments follow each other: terms created to commitment recorded, to settlement observed, to post recorded, to decrypted by the buyer. A SIMULATED settlement says nothing about HSP speed. The post segment starts at the settlement and includes the seller\'s payment poll (0.2 s with simulated payments, 15 s with HSP).';
+  const note = 'Fees are gas used times the effective gas price plus the L1 data fee, from transaction receipts. Segments follow each other: terms created to commitment recorded, to settlement observed, to post recorded, to decrypted by the buyer. A SIMULATED settlement says nothing about HSP speed. The post segment starts at the settlement and includes the seller\'s payment poll (0.2 s with simulated payments, 15 s with HSP). With real HSP the settlement segment includes the two manual approvals; the HSP column runs from the buyer\'s submit_payment to the ledger seeing payment-safe.';
+
+  // Later query_payment answers for the real orders, from data/hsp-log.jsonl (what HSP said, unchanged).
+  const logFile = join(root, 'data', 'hsp-log.jsonl');
+  const real = items.filter((i) => !i.simulated);
+  const later: string[] = [];
+  if (existsSync(logFile) && real.length) {
+    const ids = existsSync(realHero) ? (JSON.parse(readFileSync(realHero, 'utf8')) as Record<string, string>) : {};
+    let args: Row = {};
+    const last = new Map<string, Row>();
+    for (const line of readFileSync(logFile, 'utf8').trim().split('\n')) {
+      const e = JSON.parse(line) as Row;
+      if (e.tool !== 'query_payment') continue;
+      if (e.kind === 'request') args = e.args ?? {};
+      else if (args.flow_id) last.set(args.flow_id, e);
+    }
+    for (const i of real) {
+      const bare = i.name.slice(0, -REAL.length);
+      const e = last.get(ids[bare] ?? bare);
+      if (!e) continue;
+      const text = String(e.response?.content?.[0]?.text ?? e.error ?? '');
+      let said = text.slice(0, 80);
+      try {
+        const j = JSON.parse(text);
+        said = `${j.payment?.status ?? j.status} (${j.payment?.status_reason ?? j.status_reason ?? ''})`;
+      } catch { /* an error text stays as it is */ }
+      later.push(`| ${i.name} | ${e.at} | ${said.replace(/\|/g, '/')} |`);
+    }
+  }
+  const laterDoc = later.length ? [
+    '## Last query_payment answer per real order', '',
+    'From `data/hsp-log.jsonl`, unchanged. Every real payment reached payment-safe while it was polled, and its transfer is checked on the payment chain. A later `query_payment` can answer `gateway code 30001: payment invalid` for a payment that had reached payment-safe (seen on 12/2 for pay:once and T1, about 24 minutes after each reached payment-safe, while T5 at 14 minutes still answered payment-safe); the transfer on chain stays as it was.', '',
+    '| Order | Asked at | Answer |', '|---|---|---|', ...later, '',
+  ] : [];
 
   const doc = [
     '# Cost and latency', '', `Generated by \`pnpm measure\` at ${new Date().toISOString()} from chain receipts and ledger timestamps. Nothing here is typed by hand.`, '', note, '',
     '## Gas by transaction type', '', gas, '', '## Per order', '', '| Order | Transactions | Gas | Fee, HSK |', '|---|---|---|---|', ...orderRows, '',
     '## Latency', '', ...latHead, ...items.map((i) => latRow(i.name, i.latency, i.simulated)), ...medians, '',
     '## Transactions', '', '| Order | Type | Gas | Fee, HSK | Transaction |', '|---|---|---|---|---|', ...items.flatMap((i) => i.txs).map((x) => `| ${x.order} | ${x.type} | ${x.gas} | ${hsk(x.wei)} | \`${x.hash}\` |`), '',
+    ...laterDoc,
   ].join('\n');
   writeFileSync(join(root, 'docs', 'COST_LATENCY.md'), doc);
   // The same numbers for the How it works page (generated; the page never types a number).
   const med = (s: boolean) => {
     const of = items.filter((i) => i.simulated === s).map((i) => i.latency);
-    return of.length ? { count: of.length, commit: median(of.map((l) => l.commit)), settle: median(of.map((l) => l.settle)), post: median(of.map((l) => l.post)), decrypt: median(of.map((l) => l.decrypt)) } : null;
+    return of.length ? { count: of.length, commit: median(of.map((l) => l.commit)), settle: median(of.map((l) => l.settle)), post: median(of.map((l) => l.post)), decrypt: median(of.map((l) => l.decrypt)), hsp: median(of.map((l) => l.hsp)) } : null;
   };
   const forPage = {
     generatedAt: new Date().toISOString(), run: run ? basename(run) : null,

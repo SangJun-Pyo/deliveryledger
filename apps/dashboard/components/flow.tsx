@@ -26,7 +26,7 @@ function stepsOf(s: Scenario, c: PublicCase, explorer: string): FlowStep[] {
   const steps: FlowStep[] = [
     { n: 1, title: 'Terms', arrow: 'terms', from: 1, to: 0, tone: 'plain', where: 'agents', who: 'Seller agent', text: <>The seller offers a price and a deadline. The buyer agent checks them against its budget rules.</>, signed: <>Nothing yet. The <Term name="hash" /> of the terms goes into the HSP order.</>, example: <>{c.terms.sku}, {c.terms.priceUsd.toFixed(2)} USD, post by {iso(c.terms.deliverBy)} KST</> },
     { n: 2, title: 'Commit', arrow: 'hash of the answer', from: 1, to: 3, tone: 'plain', where: 'chain', who: 'Seller agent (the operator pays the gas)', text: <>Before it is paid, the seller puts the <Term name="hash" /> of its exact answer on HSK Chain. This is the <Term name="commitment" />.</>, signed: 'The commitment, by the seller (EIP-712).', example: tx(b.commit?.tx) },
-    { n: 3, title: 'Pay', arrow: 'pay', from: 0, to: 1, via: 2, tone: 'plain', where: 'hsp', who: 'Buyer agent', text: <>The buyer reads the commitment from the chain itself. Only if it is there does the buyer sign and pay through HSP.</>, signed: 'The payment authorization, by the buyer (EIP-712).', example: c.simulatedPayment ? <><SimulatedTag on /> no HSP payment was made</> : <><span className="mono">{c.flowId}</span>, {p.status}, <span className="mono">{p.txHash ? short(p.txHash, 10, 6) : 'transaction unavailable'}</span></> },
+    { n: 3, title: 'Pay', arrow: 'pay', from: 0, to: 1, via: 2, tone: 'plain', where: 'hsp', who: 'Buyer agent', text: <>The buyer reads the commitment from the chain itself. Only if it is there does the buyer sign and pay through HSP.</>, signed: 'The payment authorization, by the buyer (EIP-712).', example: c.simulatedPayment ? <><SimulatedTag on /> no HSP payment was made</> : <>Real HSP payment (HSP QA, Sepolia USDC): HSP {p.status} (last HSP response), transfer confirmed on Sepolia {p.txHash ? <a className="link mono" href={`https://sepolia.etherscan.io/tx/${p.txHash}`} target="_blank" rel="noreferrer">{short(p.txHash, 10, 6)}</a> : 'transaction unavailable'}</> },
   ];
   if (s === 'T2') {
     steps.push({ n: 4, title: 'Nothing by the deadline', arrow: 'nothing by the deadline', from: 1, to: 3, tone: 'bad', where: 'chain', who: 'Nobody', text: <>The seller was paid and posted nothing. Anyone can re-check that on the board; the buyer&apos;s word is not needed. The fault is switched on for the demo.</>, signed: 'Nothing.', example: <>no transaction; deadline {iso(c.terms.deliverBy)} KST plus 30 s, every block up to it read</> });
@@ -151,7 +151,7 @@ export function Flow({ cases, explorer }: { cases: Partial<Record<Scenario, { ru
           {g && <p>Proven: {g.proven} <span className="text-muted">Not proven: {g.notProven}</span></p>}
         </div>
       )}
-      <p className="text-muted">Run <span className="mono">{data.run}</span>. Links and times come from the recorded run. {data.case.simulatedPayment ? 'The payment is simulated; the HSK Chain transactions are real.' : ''}</p>
+      <p className="text-muted">Run <span className="mono">{data.run}</span>. Links and times come from the recorded run. {data.case.simulatedPayment ? 'The payment is simulated; the HSK Chain transactions are real.' : 'The payment is a real HSP payment (HSP QA, Sepolia USDC); the HSK Chain transactions are real.'}</p>
     </div>
   );
 }

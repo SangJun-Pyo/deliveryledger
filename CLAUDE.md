@@ -39,7 +39,7 @@ Prefix with `corepack` if pnpm is not on PATH.
 - `pnpm video -- --variant A|B [--base URL]`: `video/out/*.mp4` and `captions.srt` from a replay; A refuses simulated payments
 - `docker compose up -d --build`: public site (caddy, dashboard, lab). Real HSP: `docker compose --profile hsp up -d ledger seller`, `docker compose run --rm hero`; `docker compose stop lab` first (same operator wallet)
 - `DL_DATA_DIR=data/lab HSP_MODE=mock pnpm lab`: backend of /lab; `pnpm lab:export`: replay file from the newest recorded run (`apps/dashboard/replays`, generated)
-- `pnpm measure`: `docs/COST_LATENCY.md` and the README cost block from chain receipts; never edit by hand
+- `pnpm measure`: `docs/COST_LATENCY.md`, the README cost block and `apps/dashboard/lib/measured.json` (How it works numbers) from chain receipts; never edit by hand
 - `pnpm report`: fills the README results and board blocks; never edit those blocks by hand
 - `pnpm serve [ledger|seller]`, `pnpm buy -- --key K "request"`: real HSP only
 

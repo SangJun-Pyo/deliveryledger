@@ -1,0 +1,67 @@
+{
+  "generatedAt": "2026-12-02T02:01:51.542Z",
+  "run": "2026-12-01T13-44-30-869Z",
+  "orders": [
+    {
+      "name": "T1",
+      "simulated": true,
+      "txs": [
+        "commit",
+        "deliver"
+      ],
+      "gas": "196229",
+      "feeHsk": "0.000196461485105441"
+    },
+    {
+      "name": "T2",
+      "simulated": true,
+      "txs": [
+        "commit"
+      ],
+      "gas": "121320",
+      "feeHsk": "0.000121451116381467"
+    },
+    {
+      "name": "T3",
+      "simulated": true,
+      "txs": [
+        "commit",
+        "deliver"
+      ],
+      "gas": "196193",
+      "feeHsk": "0.00019642689270942"
+    },
+    {
+      "name": "T4",
+      "simulated": true,
+      "txs": [
+        "commit",
+        "deliver",
+        "key reveal"
+      ],
+      "gas": "252689",
+      "feeHsk": "0.000252989502748743"
+    },
+    {
+      "name": "T5",
+      "simulated": true,
+      "txs": [
+        "commit",
+        "deliver",
+        "decryption proof"
+      ],
+      "gas": "251489",
+      "feeHsk": "0.000251782479756189"
+    }
+  ],
+  "median": {
+    "simulated": {
+      "count": 5,
+      "commit": 5.326,
+      "settle": 1.47,
+      "post": 4.383,
+      "decrypt": 1.279
+    },
+    "real": null
+  }
+}

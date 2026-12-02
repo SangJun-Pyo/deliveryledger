@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { BigPicture } from '@/components/big-picture';
 import { DecisionTree } from '@/components/decision';
+import { AfterVerdict, HspAndNumbers } from '@/components/explain';
+import { KoreanSummary } from '@/components/korean';
 import { Flow } from '@/components/flow';
 import { StatusBanner } from '@/components/status';
 import { Term } from '@/components/term';
@@ -100,6 +102,16 @@ export default async function HowItWorks() {
       </section>
 
       <section className="space-y-5">
+        <H2>Who it is for, and what a verdict is for</H2>
+        <AfterVerdict />
+      </section>
+
+      <section className="space-y-5">
+        <H2>How HSP is used, and what it costs</H2>
+        <HspAndNumbers real={realPayments()} />
+      </section>
+
+      <section className="space-y-5">
         <H2>Honest limits</H2>
         <ul className="list-disc space-y-1.5 pl-6">
           <li>Data quality is not verified. A committed but bad answer stays undecidable.</li>
@@ -108,6 +120,8 @@ export default async function HowItWorks() {
         </ul>
         <StatusBanner real={realPayments()} />
       </section>
+
+      <KoreanSummary real={realPayments()} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
-// Cost and latency from chain receipts and ledger timestamps -> docs/COST_LATENCY.md and the README block. No number is typed by hand.
+// Cost and latency from chain receipts and ledger timestamps -> docs/COST_LATENCY.md, the README block and apps/dashboard/lib/measured.json. No number is typed by hand.
 //   pnpm measure [-- --board DIR]   newest data/board run by default; real HSP orders come from data/ledger.db when it exists
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import Database from 'better-sqlite3';
 import { formatEther } from 'viem';
@@ -91,6 +91,18 @@ async function main() {
     '## Transactions', '', '| Order | Type | Gas | Fee, HSK | Transaction |', '|---|---|---|---|---|', ...items.flatMap((i) => i.txs).map((x) => `| ${x.order} | ${x.type} | ${x.gas} | ${hsk(x.wei)} | \`${x.hash}\` |`), '',
   ].join('\n');
   writeFileSync(join(root, 'docs', 'COST_LATENCY.md'), doc);
+  // The same numbers for the How it works page (generated; the page never types a number).
+  const med = (s: boolean) => {
+    const of = items.filter((i) => i.simulated === s).map((i) => i.latency);
+    return of.length ? { count: of.length, commit: median(of.map((l) => l.commit)), settle: median(of.map((l) => l.settle)), post: median(of.map((l) => l.post)), decrypt: median(of.map((l) => l.decrypt)) } : null;
+  };
+  const forPage = {
+    generatedAt: new Date().toISOString(), run: run ? basename(run) : null,
+    orders: items.map((i) => ({ name: i.name, simulated: i.simulated, txs: i.txs.map((x) => x.type), gas: String(i.txs.reduce((s, x) => s + x.gas, 0n)), feeHsk: hsk(i.txs.reduce((s, x) => s + x.wei, 0n)) })),
+    median: { simulated: med(true), real: med(false) },
+  };
+  writeFileSync(join(root, 'apps', 'dashboard', 'lib', 'measured.json'), `${JSON.stringify(forPage, null, 2)}
+`);
   const file = join(root, 'README.md');
   const readme = readFileSync(file, 'utf8');
   const start = '<!-- cost:start -->';

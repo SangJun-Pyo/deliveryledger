@@ -106,18 +106,18 @@ Prefix with `corepack` if pnpm is not on PATH.
 
 ### M0
 - [x] Scaffold, shared env/zod, HspClient (mcp + mock), scripts
-- [ ] `pnpm hsp:check` against live HSP (needs IP allowlist)
-- [ ] Buyer wallet funded (human)
-- [ ] `pnpm pay:once` reaches payment-safe/finalized with attribution_verified=true
+- [x] 12/2 `hsp:check` against live HSP from the EC2 IP (allowlist approved 12/2)
+- [x] Buyer wallet funded (human): 20 Sepolia USDC, 0.02 ETH
+- [x] 12/2 `pay:once` on EC2: flow `31b48c41-c3c9-474d-82f5-2ec806f6b9d5`, payment-safe, attribution_verified true, gas_fee_advanced false, tx `0x7e3640e3e4c8efd75af08eb6de63d70893529a657bc9f1989fee1b87736373c3` (Sepolia block 12255286, 1.000201 USDC buyer -> seller alpha, checked from chain logs)
 
 ## Server and HSP access
 - Server `.env` backup `.env.bak-20261202` (before the 12/2 env:push) stays on the server until the hackathon ends.
 - 인프라 정보는 `docs/INFRA.local.md` 참고 (gitignored; never put addresses, hosts or key paths in tracked files).
 - The Windows dev PC randomly fails local sockets with EFAULT (plain Node too, about 1.5% of listens): rerun failing tests, judge by Linux, prefer the server for real payments.
-- **HSP allowlist 요청함 (12/1 19:30 KST); 12/2 allowlist 시트에 IP 등록, 승인 대기 (12/2 밤~12/3 아침 예상).** Until the human confirms approval, do not contact HSP from any machine. Local `.env` is on `HSP_MODE=mock` meanwhile.
+- **HSP allowlist 승인됨 (12/2, EC2 egress IP).** Real HSP runs from the server only; the local PC is not confirmed on the allowlist, and local `.env` stays on `HSP_MODE=mock`.
 
 ## Open items
-- [ ] IP allowlist approval (local PC + EC2); then set `HSP_MODE=mcp`, run `hsp:check` once, and only then `claude mcp add`
+- [x] 12/2 IP allowlist approved (EC2 egress); server `.env` on `HSP_MODE=mcp` since 12/2 (backup `.env.bak-mock-20261202`; the lab stays mock via compose). `claude mcp add` still open
 - [x] 12/2 `get_chain_config` (from the EC2 IP): lists 5 testnets and 11 tokens; we pay with `HSP_PAY_CHAIN_ID`/`HSP_PAY_TOKEN` (default Sepolia 11155111, exact symbol `USDC` = `0x1c7D…7238`, eip3009, 6 decimals; `USDC1` is a different token). Fixture: `packages/hsp/test/fixtures/chain-config.live.json`
 - [ ] `create_order`: `buildCartMandate` fitted 12/2 to the live description (supported_methods string, user_cart_confirmation_required, coin); first real response comes with `pay:once` (`data/hsp-raw/`). `payOrder` calls `get_order` before signing, as the description requires
 - [ ] Whether the live `pay_to` / EIP-712 recipient is the seller wallet (checks currently require it)
